@@ -25,7 +25,7 @@ function toDate(v) {
   var d = new Date(v); return isNaN(d) ? null : d;
 }
 var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-function fmtDay(d) { return d ? DAYS[d.getDay()] + " " + (d.getMonth() + 1) + "/" + d.getDate() : ""; }
+function fmtDay(d) { return d ? DAYS[d.getDay()] + " " + (d.getMonth() + 1) + "/" + d.getDate() + (d.getFullYear() !== new Date().getFullYear() ? "/" + d.getFullYear() : "") : ""; }
 function fmtTime(d) { var h = d.getHours(), m = d.getMinutes(); return (h % 12 || 12) + ":" + (m < 10 ? "0" : "") + m + (h < 12 ? " AM" : " PM"); }
 function fmtWhen(d) { return d ? fmtDay(d) + ", " + fmtTime(d) : ""; }
 function stamp(d) { d = d || new Date(); function p(n) { return (n < 10 ? "0" : "") + n; } return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()); }
