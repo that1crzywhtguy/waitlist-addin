@@ -598,6 +598,9 @@ document.addEventListener("submit", function (e) {
 Office.onReady(function (info) {
   if (info.host !== Office.HostType.Excel) { $("#app").innerHTML = "<p>Open this inside Excel.</p>"; return; }
   if (!Office.context.requirements.isSetSupported("ExcelApi", "1.9")) { $("#app").innerHTML = "<p>This Excel is too old for the Waitlist Tool. Use Excel on the web.</p>"; return; }
+  try {
+    if (Office.context.requirements.isSetSupported("TaskPaneApi", "1.1")) Office.extensionLifeCycle.taskpane.setWidth(500);
+  } catch (e) {}
   tidy().then(load).then(function () {
     if (ST.d && !docSetting("Office.AutoShowTaskpaneWithDocument")) docSetting("Office.AutoShowTaskpaneWithDocument", true);
     render();
