@@ -63,7 +63,7 @@ a{color:var(--text);text-decoration-color:var(--edge3);text-underline-offset:3px
 
 label{display:block;font:600 .95rem var(--head);letter-spacing:.02em;margin:0 0 .25rem}
 .hint{display:block;font:400 .82rem/1.35 var(--body);color:var(--muted);margin-top:.2rem}
-input[type=text],input[type=email],input[type=date],input[type=number],textarea,select{
+input[type=text],input[type=email],input[type=date],input[type=number],input[type=search],textarea,select{
  width:100%;background:var(--bg);color:var(--text);border:1px solid var(--edge2);border-radius:8px;padding:.5rem .6rem;font:400 .95rem var(--body)}
 input:focus,textarea:focus,select:focus{border-color:var(--hot);outline:none;box-shadow:0 0 0 1px var(--hot)}
 textarea{min-height:7.5rem;resize:vertical;font-size:.85rem}
@@ -124,3 +124,12 @@ body.window .steps,body.window .stepwrap{max-width:760px}
  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 1rem;align-items:start}
  body.window .setupwrap{max-width:760px;margin:0 auto}
 }
+
+/* hover and focus help */
+[data-tip]{position:relative}
+[data-tip]:hover::after,[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;z-index:50;left:0;top:calc(100% + 6px);width:max-content;max-width:min(280px,80vw);
+ background:var(--text);color:var(--bg);font:400 .82rem/1.4 var(--body);letter-spacing:0;text-transform:none;text-align:left;white-space:normal;padding:.45rem .6rem;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none}
+.foot [data-tip]:hover::after,.foot [data-tip]:focus-visible::after{top:auto;bottom:calc(100% + 6px)}
+.row.end [data-tip]:hover::after,.idbox [data-tip]:hover::after,li>.btn[data-tip]:hover::after,.top [data-tip]:hover::after{left:auto;right:0}
+.toast{display:flex;align-items:center;gap:.8rem;justify-content:space-between}
+.top .row{flex-wrap:nowrap}
