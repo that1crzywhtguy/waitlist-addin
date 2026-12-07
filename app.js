@@ -61,6 +61,7 @@ function readRaw() {
         var out = {};
         names.forEach(function (n, k) { out[n] = { cols: parts[k].h.values[0], rows: tableObjects(parts[k].h.values[0], parts[k].b.values) }; });
         out.noWaitlist = docSetting("wl.noWaitlist") || [];
+        out.theme = docSetting("wl.theme") || "";
         return out;
       });
     });
@@ -79,7 +80,8 @@ function applyRaw(raw) {
         status: str(r.Status), pos: r.Position === "" ? null : Number(r.Position), order: Number(r.Order) || 0,
         invited: toDate(r.Invited), sent: str(r.SentStatus), notes: str(r.Notes) };
     });
-    ST.d = { set: set, secs: secs, reqs: reqs, hours: parseInt(set.InviteWindowHours, 10) || 24, started: str(set.TermStarted), noWaitlist: raw.noWaitlist || [] };
+    ST.d = { set: set, secs: secs, reqs: reqs, hours: parseInt(set.InviteWindowHours, 10) || 24, started: str(set.TermStarted), noWaitlist: raw.noWaitlist || [], theme: raw.theme || "" };
+    applyTheme(ST.d.theme);
     ST.fresh = new Date();
     if (ST.sec && !secs.some(function (s) { return s.sec === ST.sec; })) ST.sec = null;
     if (!ST.sec && secs.length) ST.sec = secs[0].sec;
@@ -224,9 +226,11 @@ function tidy() {
 }
 
 function setTermStarted(v) { return Excel.run(function (ctx) { return setSetting(ctx, "TermStarted", v).then(function () { return ctx.sync(); }); }); }
+function setTheme(t) { docSetting("wl.theme", t); return Promise.resolve(); }
+function applyTheme(t) { if (t === "dvc") document.documentElement.setAttribute("data-theme", "dvc"); else document.documentElement.removeAttribute("data-theme"); }
 function setNoWaitlist(a) { docSetting("wl.noWaitlist", a); return Promise.resolve(); }
 var BACK = { readRaw: readRaw, updateRequest: updateRequest, addStudents: addStudents, addSection: addSection, editSection: editSection,
-  saveSettings: saveSettings, clearTerm: clearTerm, showSheet: showSheet, setTermStarted: setTermStarted, setNoWaitlist: setNoWaitlist };
+  saveSettings: saveSettings, clearTerm: clearTerm, showSheet: showSheet, setTermStarted: setTermStarted, setNoWaitlist: setNoWaitlist, setTheme: setTheme };
 /* In the big window, every read and write goes through the panel, which owns the tracker. */
 var RPC = { seq: 0, wait: {} };
 function rpc(fn, args) {
@@ -302,8 +306,9 @@ function render() {
   if (!ST.d) { app.innerHTML = viewNotTracker(); return; }
   if (!WINDOW && !ST.inPanel) { app.innerHTML = viewLauncher(); return; }
   var v = ST.view;
+  if (!ST.d.theme && !v) v = "theme";
   if (!v) v = ST.d.started ? "main" : "setup";
-  var html = v === "settings" ? viewSettings() : v === "clear" ? viewClear() : v === "setup" ? viewSetup() : viewMain();
+  var html = v === "theme" ? viewTheme() : v === "settings" ? viewSettings() : v === "clear" ? viewClear() : v === "setup" ? viewSetup() : viewMain();
   app.innerHTML = html + '<p class="fresh">Up to date as of ' + fmtTime(ST.fresh) + '. <button class="linkish" data-act="refresh">Refresh</button></p>';
   var f = app.querySelector("[autofocus]"); if (f) f.focus();
 }
@@ -421,7 +426,7 @@ function viewMain() {
   return header("Waitlist Tool", sub) + over + pills + (sec ? sectionView(sec) : '<p class="empty">No sections.</p>') +
     '<div class="foot"><button class="linkish" data-act="openpaste" data-sec="' + esc(sec || "") + '">Paste more from InSite</button>' +
     '<button class="linkish" data-act="newsec">Add a section</button><button class="linkish" data-act="go" data-v="settings">Your details</button>' +
-    '<button class="linkish" data-act="emails">Change the student emails</button><button class="linkish" data-act="go" data-v="clear">Clear last term</button></div>';
+    '<button class="linkish" data-act="emails">Change the student emails</button><button class="linkish" data-act="go" data-v="theme">Theme</button><button class="linkish" data-act="go" data-v="clear">Clear last term</button></div>';
 }
 function sectionView(sec) {
   var s = ST.d.secs.filter(function (x) { return x.sec === sec; })[0];
@@ -481,6 +486,21 @@ function doneCard(done) {
   return '<details class="fold card"><summary>Off the list (' + done.length + ")</summary><ul class=\"list\">" + done.map(function (r) {
     return '<li><div class="grow"><div class="who" style="font-size:1rem">' + esc(r.name) + '</div><div class="facts">' + esc(label[r.status] || r.status) + " · ID " + esc(r.id) + "</div></div></li>";
   }).join("") + "</ul></details>";
+}
+
+/* ----- theme ----- */
+var THEMES = [
+  { id: "ember", name: "Ember", ds: "Dark, with an orange accent.", sw: ["#0d0907", "#17110d", "#fd5a1e", "#f5ebd9"] },
+  { id: "dvc", name: "DVC", ds: "Light, in DVC green.", sw: ["#f3f6f4", "#ffffff", "#1b6b3a", "#122219"] }
+];
+function viewTheme() {
+  var cur = ST.d.theme || "";
+  var first = !cur;
+  return header(first ? "Pick a look" : "Theme", first ? "One quick choice before you start." : "", first ? null : "main") +
+    '<div class="themes" role="group" aria-label="Theme">' + THEMES.map(function (t) {
+      return '<button class="themecard" aria-pressed="' + (cur === t.id) + '" data-act="settheme" data-t="' + t.id + '"><span class="sw">' +
+        t.sw.map(function (c) { return '<span style="background:' + c + '"></span>'; }).join("") + '</span><span class="nm">' + t.name + '</span><span class="ds">' + t.ds + "</span></button>";
+    }).join("") + "</div>" + '<p class="small muted">You can change this any time with <b>Theme</b> at the bottom of the tool.</p>';
 }
 
 /* ----- settings, clear ----- */
@@ -650,6 +670,11 @@ function viewLauncher() {
     (lines ? '<ul class="list" style="margin-top:.8rem">' + lines + "</ul>" : "") + "</div>" +
     '<p><button class="linkish" data-act="inpanel">Use it here in the panel instead</button></p>';
 }
+ACTIONS.settheme = function (el) {
+  var t = el.dataset.t, wasFirst = !ST.d.theme;
+  applyTheme(t);
+  run(call("setTheme", t).then(function () { if (wasFirst || ST.view === "theme") ST.view = null; }));
+};
 ACTIONS.openwin = function () { openWindow(); };
 ACTIONS.inpanel = function () { ST.inPanel = true; render(); };
 ACTIONS.closewin = function () { Office.context.ui.messageParent(JSON.stringify({ fn: "close" })); };
