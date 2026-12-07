@@ -200,7 +200,23 @@ function clearTerm() {
   }).then(function () { docSetting("wl.noWaitlist", []); });
 }
 function showSheet(name) {
-  return Excel.run(function (ctx) { ctx.workbook.worksheets.getItem(name).activate(); return ctx.sync(); });
+  return Excel.run(function (ctx) { var w = ctx.workbook.worksheets.getItem(name); w.visibility = "Visible"; w.activate(); return ctx.sync(); });
+}
+/* Keep the storage tabs out of sight: only the front sheet shows. Runs once when the panel opens. */
+var STORAGE = ["Requests", "Sections", "Emails", "Settings", "Lists"];
+function tidy() {
+  return Excel.run(function (ctx) {
+    var front = ctx.workbook.worksheets.getItemOrNullObject("Waitlist Tool");
+    var others = STORAGE.map(function (n) { var w = ctx.workbook.worksheets.getItemOrNullObject(n); w.load("visibility"); return w; });
+    front.load("name");
+    return ctx.sync().then(function () {
+      if (front.isNullObject) return;
+      front.activate();
+      try { front.showGridlines = false; front.showHeadings = false; } catch (e) {}
+      others.forEach(function (w) { if (!w.isNullObject && w.visibility === "Visible") w.visibility = "Hidden"; });
+      return ctx.sync();
+    });
+  }).catch(function () {});
 }
 
 /* ---------------- InSite paste parser ---------------- */
@@ -512,7 +528,10 @@ var ACTIONS = {
     run(Excel.run(function (ctx) { return setSetting(ctx, "TermStarted", fmtDay(new Date())).then(function () { return ctx.sync(); }); })
       .then(function () { ST.step = null; ST.view = "main"; }), "The term is started. This panel now runs the add period.");
   },
-  emails: function () { showSheet("Emails").catch(function () {}); toast("The Emails tab is open. Change the yellow cells; blank cells use the built-in wording."); },
+  emails: function () {
+    showSheet("Emails").then(function () { toast("The Emails tab is open on the left. Change the yellow cells; a blank cell uses the built-in wording. It hides again the next time you open the file."); })
+      .catch(function (e) { toast("Couldn't open the Emails tab: " + (e.message || e), true); });
+  },
   doclear: function () { run(clearTerm().then(function () { ST.view = null; ST.step = 1; ST.sec = null; }), "Last term is cleared. Set up the new term."); }
 };
 
@@ -579,7 +598,7 @@ document.addEventListener("submit", function (e) {
 Office.onReady(function (info) {
   if (info.host !== Office.HostType.Excel) { $("#app").innerHTML = "<p>Open this inside Excel.</p>"; return; }
   if (!Office.context.requirements.isSetSupported("ExcelApi", "1.9")) { $("#app").innerHTML = "<p>This Excel is too old for the Waitlist Tool. Use Excel on the web.</p>"; return; }
-  load().then(function () {
+  tidy().then(load).then(function () {
     if (ST.d && !docSetting("Office.AutoShowTaskpaneWithDocument")) docSetting("Office.AutoShowTaskpaneWithDocument", true);
     render();
   }).catch(function (e) { $("#app").innerHTML = '<div class="card"><p>The panel couldn\'t read the tracker: ' + esc(e.message || e) + '</p><button class="btn" data-act="refresh">Try again</button></div>'; });
