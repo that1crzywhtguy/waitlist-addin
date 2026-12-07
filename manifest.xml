@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xsi:type="TaskPaneApp">
+  <Id>93643ce4-da07-443f-b5b0-14961ec1d1ea</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>Sterling Farrance</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="Waitlist Tool"/>
+  <Description DefaultValue="Guided waitlist and add-request tool for the add period."/>
+  <IconUrl DefaultValue="https://that1crzywhtguy.github.io/waitlist-addin/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="https://that1crzywhtguy.github.io/waitlist-addin/icon-64.png"/>
+  <SupportUrl DefaultValue="https://that1crzywhtguy.github.io/waitlist-addin/"/>
+  <AppDomains>
+    <AppDomain>https://that1crzywhtguy.github.io</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Workbook"/>
+  </Hosts>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://that1crzywhtguy.github.io/waitlist-addin/taskpane.html"/>
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+</OfficeApp>

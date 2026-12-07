@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waitlist Tool</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<style>
+  body { font-family: "Segoe UI", system-ui, sans-serif; margin: 0; padding: 20px; color: #1f2a37; background: #faf8f4; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  p { font-size: 14px; line-height: 1.5; }
+  button { font: inherit; font-size: 15px; padding: 10px 16px; border: 0; border-radius: 8px; background: #1f5f4a; color: #fff; cursor: pointer; }
+  #status { margin-top: 14px; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Waitlist Tool: connection test</h1>
+<p>Click the button. If it works, cell A1 on the sheet you're looking at says "Add-in test worked."</p>
+<button id="go" disabled>Run the test</button>
+<p id="status">Loading…</p>
+<script>
+  Office.onReady(function (info) {
+    var status = document.getElementById("status");
+    var btn = document.getElementById("go");
+    if (info.host !== Office.HostType.Excel) { status.textContent = "Open this inside Excel."; return; }
+    status.textContent = "Ready.";
+    btn.disabled = false;
+    btn.onclick = function () {
+      Excel.run(function (ctx) {
+        ctx.workbook.worksheets.getActiveWorksheet().getRange("A1").values = [["Add-in test worked."]];
+        return ctx.sync();
+      }).then(function () { status.textContent = "It worked. Check cell A1."; })
+        .catch(function (e) { status.textContent = "Error: " + e.message; });
+    };
+  });
+</script>
+</body>
+</html>
