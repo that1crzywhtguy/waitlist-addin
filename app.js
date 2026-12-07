@@ -844,7 +844,7 @@ function viewTheme() {
     '<div class="themes" role="group" aria-label="Theme">' + THEMES.map(function (t) {
       return '<button class="themecard" aria-pressed="' + (cur === t.id) + '" data-act="settheme" data-t="' + t.id + '"><span class="sw">' +
         t.sw.map(function (c) { return '<span style="background:' + c + '"></span>'; }).join("") + '</span><span class="nm">' + t.name + '</span><span class="ds">' + t.ds + "</span></button>";
-    }).join("") + "</div>" + '<p class="small muted">You can change this any time with <b>Theme</b> at the bottom of the tool.</p>';
+    }).join("") + "</div>" + '<p class="small muted">You can change this any time with <b>Theme</b> on the start page.</p>';
 }
 
 /* ----- settings, clear ----- */
