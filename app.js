@@ -69,6 +69,8 @@ function readRaw() {
         out.noWaitlist = docSetting("wl.noWaitlist") || [];
         out.theme = docSetting("wl.theme") || "";
         out.url = fileUrl();
+        var sIdx = names.indexOf("Sections"), need = ["Details", "Pair"].filter(function (c) { return out.Sections.cols.indexOf(c) < 0; });
+        need.forEach(function (c) { tbs[sIdx].columns.add(null, null, c); out.Sections.cols.push(c); out.Sections.rows.forEach(function (r) { r[c] = ""; }); });
         var have = out.Settings.rows.map(function (r) { return str(r.Setting); });
         var add = SETTINGS_ROWS.filter(function (r) { return have.indexOf(r[0]) < 0; });
         if (!add.length) return out;
@@ -100,7 +102,7 @@ function applyRaw(raw) {
     var set = {};
     raw.Settings.rows.forEach(function (r) { set[str(r.Setting)] = r.Value; });
     var secs = raw.Sections.rows.filter(function (r) { return str(r.Section); }).map(function (r) {
-      return { sec: str(r.Section), course: str(r.Course), last: toDate(r["Last day to add"]), closed: str(r.FinalSent) === "Yes" };
+      return { sec: str(r.Section), course: str(r.Course), last: toDate(r["Last day to add"]), closed: str(r.FinalSent) === "Yes", details: str(r.Details), pair: str(r.Pair) };
     });
     var reqs = raw.Requests.rows.filter(function (r) { return str(r.Section) && str(r.Name); }).map(function (r) {
       return { key: str(r.Key), sec: str(r.Section), name: str(r.Name), id: str(r.StudentID), email: str(r.Email), source: str(r.Source),
@@ -182,12 +184,13 @@ function addStudents(sec, list) {
       .then(function () { return { added: added, skipped: skipped }; });
   });
 }
-function addSection(sec, course, last) {
+function addSection(sec, course, last, extra) {
   return Excel.run(function (ctx) {
     var t = ctx.workbook.tables.getItem("Sections"), h = t.getHeaderRowRange().load("values");
     return ctx.sync().then(function () {
       var cols = h.values[0], row = cols.map(function () { return ""; });
       row[colIndex(cols, "Section")] = sec; row[colIndex(cols, "Course")] = course; row[colIndex(cols, "Last day to add")] = last;
+      Object.keys(extra || {}).forEach(function (c) { var j = cols.indexOf(c); if (j >= 0) row[j] = extra[c]; });
       t.rows.add(null, [row]);
       return ctx.sync();
     }).then(function () { return dropBlankRows(ctx, "Sections", ["Section"]); }).then(function () { return ctx.sync(); });
@@ -375,22 +378,40 @@ function sectionForm(prefill) {
     (prefill.sec ? '<input type="hidden" name="orig" value="' + esc(prefill.sec) + '">' :
       '<div class="field"><label for="f-sec">Section number</label><input id="f-sec" name="sec" type="text" inputmode="numeric" autocomplete="off" autofocus placeholder="2982"><span class="hint">The number InSite shows for the section.</span></div>') +
     '<div class="field"><label for="f-course">Course</label><input id="f-course" name="course" type="text" value="' + esc(prefill.course || "") + '" placeholder="ENGL C1001"' + (prefill.sec ? " autofocus" : "") + "></div>" +
+    '<div class="field"><label for="f-det">What students see</label><input id="f-det" name="details" type="text" value="' + esc(prefill.details || "") + '" placeholder="In person, M/W 9:35"><span class="hint">How it\'s taught and when, so students can pick the right class on your form. For example: Online, or In person, Tu/Th 11:10.</span></div>' +
+    pairField(prefill) +
     '<div class="field"><label for="f-last">Last day to add</label><input id="f-last" name="last" type="date" value="' + (prefill.last ? isoDate(prefill.last) : "") + '"><span class="hint">After this day, students still waiting get your final email and the section closes.</span></div>' +
     '<p class="err" data-err></p><div class="row"><button class="btn pri" type="submit">' + (prefill.sec ? "Save changes" : "Add section") + '</button><button class="btn" type="button" data-act="cancelform">Cancel</button></div></form>';
+}
+function pairField(pre) {
+  var others = ST.d.secs.filter(function (s) { return s.sec !== pre.sec; });
+  if (!others.length) return "";
+  return '<div class="field"><label for="f-pair">Shares seats with another section?</label><select id="f-pair" name="pair"><option value="">No</option>' +
+    others.map(function (s) { return '<option value="' + esc(s.sec) + '"' + (pre.pair === s.sec ? " selected" : "") + ">Yes, with " + esc(s.sec) + " " + esc(s.course) + "</option>"; }).join("") +
+    '</select><span class="hint">For mirrored credit and noncredit sections (common in ESL): each keeps its own waitlist, and when a seat opens you pick who gets it.</span></div>';
+}
+function formList() {
+  return ST.d.secs.map(function (s) { return s.sec + " · " + s.course + (s.details ? " · " + s.details : ""); }).join("\n");
 }
 function isoDate(d) { function p(n) { return (n < 10 ? "0" : "") + n; } return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); }
 function stepSections(maint) {
   var secs = ST.d.secs;
   var list = secs.length ? '<ul class="list">' + secs.map(function (s) {
     var n = reqsFor(s.sec).length;
-    return '<li><div class="grow"><div class="who">' + esc(s.sec) + '</div><div class="facts">' + esc(s.course || "No course name") + " · last day to add " + (s.last ? fmtDay(s.last) : "not set") + '</div></div>' +
+    return '<li><div class="grow"><div class="who">' + esc(s.sec) + '</div><div class="facts">' + esc(s.course || "No course name") + (s.details ? " · " + esc(s.details) : "") + " · last day to add " + (s.last ? fmtDay(s.last) : "not set") + (s.pair ? " · shares seats with " + esc(s.pair) : "") + '</div></div>' +
       '<button class="btn sm" data-act="editsec" data-sec="' + esc(s.sec) + '">Change</button>' +
       (n ? "" : '<button class="btn sm" data-act="delsec" data-sec="' + esc(s.sec) + '" aria-label="Remove section ' + esc(s.sec) + '">Remove</button>') + "</li>";
   }).join("") + "</ul>" : '<p class="empty">No sections yet.</p>';
   var form = ST.form && ST.form.kind === "section" ? sectionForm(ST.form.pre) : "";
   return '<div class="card"><h2>Your sections</h2><p class="muted small">Add each section that uses the waitlist, one at a time.</p>' + list +
     (form ? "" : '<div class="row" style="margin-top:.6rem"><button class="btn' + (secs.length ? "" : " pri") + '" data-act="newsec">Add a section</button></div>') + "</div>" + form +
+    (secs.length ? formListCard() : "") +
     (maint ? "" : '<div class="row end"><button class="btn pri" data-act="step" data-n="2"' + (secs.length ? "" : " disabled") + ">Next: add the InSite waitlists</button></div>");
+}
+function formListCard() {
+  return '<div class="card"><h3>Your form\'s class list</h3><p class="small muted">Students pick their class from a list on your form, so they don\'t need to know a section number. Update the list when your sections change:</p>' +
+    '<ol class="how"><li>Click <b>Copy the class list</b>.</li><li>In Microsoft Forms, open your Add Request form and click the <b>Which class?</b> question.</li><li>Delete the old choices. Click in the first choice box and paste (Ctrl+V). Forms makes one choice per line.</li></ol>' +
+    '<pre class="formlist">' + esc(formList()) + '</pre><button class="btn sm" data-act="copy" data-text="' + esc(formList()) + '">Copy the class list</button></div>';
 }
 function pasteCard(sec) {
   var p = ST.paste[sec] || { text: "", rows: null, manual: false };
@@ -563,12 +584,23 @@ function searchBox() {
 }
 function viewHelp() {
   var h = ST.d ? ST.d.hours : 24;
-  return header("How the Waitlist Tool works", "", "main") +
+  return '<div class="setupwrap">' + backBar() + header("How the Waitlist Tool works", "") +
+    '<div class="card"><h2>The idea</h2><p>Open your tracker, and the tool asks <b>What happened?</b> Pick the answer, and the tool walks you through it on one page. Students get the right email by themselves, within about 5 minutes.</p></div>' +
     '<div class="card"><h2>The line</h2><p>Each section has one line. Students from the InSite waitlist come first, in InSite order. Students who ask through your form come after them, in the order they asked. Every student gets an email with their place in line, and another when they move up.</p></div>' +
-    '<div class="card"><h2>When a seat opens</h2><ol class="how"><li>Open the tool. The orange card shows who\'s next, with their student ID.</li><li>Click <b>Copy ID</b>. In InSite, open <b>Classes</b>, then <b>Multi-Purpose Roster</b>, and give that ID an add authorization.</li><li>Come back and click <b>I sent … the add authorization</b>, then <b>Yes, mark invited</b>.</li><li>The student gets an email saying they have ' + h + ' hours to register.</li></ol></div>' +
-    '<div class="card"><h2>After you invite someone</h2><ul class="how"><li><b>Registered</b>: they\'re in. They come off the list. No email.</li><li><b>Didn\'t register</b>: they come off the list with an email saying the seat went to the next student. Revoke their add authorization in InSite. The next student moves to the top.</li><li>If their time runs out first, the card says <b>Window ended</b>, and you get an email asking whether they registered.</li></ul></div>' +
-    '<div class="card"><h2>Other things that happen</h2><ul class="how"><li><b>A student leaves</b> with the button in their email. If they were holding a seat, you get an email saying it\'s open again.</li><li><b>Take off</b> removes a student. They get an email saying they\'re off the waitlist.</li><li><b>The last day to add passes</b>: everyone still waiting in that section gets your final email, and the section closes.</li><li><b>Email going out</b> means the tool sends it within about 5 minutes.</li><li><b>Undo</b>: after you change someone, the notice at the bottom has an Undo button. Use it before the email goes out and the student never gets it.</li></ul></div>' +
-    '<div class="card"><h2>The bottom of the tool</h2><ul class="how"><li><b>Paste more from InSite</b>: add students who joined the InSite waitlist later.</li><li><b>Add a student by hand</b>: one student, at the end of the line.</li><li><b>Add a section</b>, <b>Your details</b> (name, signature, invite hours, final note), <b>Change the student emails</b>, <b>Theme</b>.</li><li><b>Clear last term</b>: removes every section and student so you can set up the next term.</li></ul></div>';
+    '<div class="card"><h2>What happened?</h2><ul class="how">' +
+    "<li><b>A seat opened.</b> The tool shows who's next and their student ID. You give that ID an add authorization in InSite, then tell the tool. The student gets an email saying they have " + h + " hours to register.</li>" +
+    "<li><b>A student registered.</b> They come off the waitlist. No email.</li>" +
+    "<li><b>A student didn't register.</b> They come off the list with an email saying the seat went to the next student. Revoke their add authorization in InSite. The tool then offers to invite the next student.</li>" +
+    "<li><b>Take a student off the list.</b> For someone who dropped or doesn't need the seat. They get an email saying they're off the waitlist.</li>" +
+    "<li><b>Add students.</b> Paste more from the InSite waitlist, or add one student by hand.</li>" +
+    "<li><b>Look up a student.</b> See where someone is, or fix their name, ID or email.</li></ul></div>" +
+    '<div class="card"><h2>Things the tool does by itself</h2><ul class="how">' +
+    "<li>When an invited student's time runs out, the start page tells you, and you get an email.</li>" +
+    "<li>A student can leave the list with the button in their emails. If they were holding a seat, you get an email saying it's open again.</li>" +
+    "<li>When a section's last day to add passes, everyone still waiting gets your final email, and the section closes.</li></ul></div>" +
+    '<div class="card"><h2>Sections that share seats</h2><p>Mirrored credit and noncredit sections (common in ESL) each keep their own waitlist but share seats. When a seat opens, the tool shows the next student on each list, and you pick who gets it. Set this up in <b>Your sections</b>.</p></div>' +
+    '<div class="card"><h2>Undo</h2><p>After you change a student, the Done page has an <b>Undo</b> button. Use it before the email goes out, and the student never gets it.</p></div>' +
+    '<div class="card"><h2>Settings and new term</h2><ul class="how"><li><b>Your details</b>: name, signature, form link, invite hours, the note for students who don\'t get a seat.</li><li><b>Student emails</b>: what each email says.</li><li><b>Door sign</b>: the QR code sign for your door.</li><li><b>Your sections</b>: add a section, change a last day to add, link sections that share seats, and copy your form\'s class list.</li><li><b>Start a new term</b>: clears last term so you can set up the next one.</li></ul></div></div>';
 }
 /* ----- start page: "What happened?" ----- */
 function tile(act, title, desc, attrs, disabledWhy) {
@@ -642,9 +674,24 @@ function viewFlowInner() {
       "When they register, come back and choose <b>A student registered</b>. If they don't, the tool emails you when their time runs out."],
       undoBtn() + (waitingFor(F.sec).length ? '<button class="btn pri" data-act="fpick" data-sec="' + esc(F.sec) + '" data-step="who">Another seat opened in ' + esc(F.sec) + "</button>" : ""));
     if (!F.sec) {
-      var os = openSecs().filter(function (s) { return waitingFor(s.sec).length; });
+      var os = openSecs().filter(function (s) { return waitingFor(s.sec).length || (s.pair && waitingFor(s.pair).length); })
+        .filter(function (s, i, arr) { return !s.pair || !arr.slice(0, i).some(function (x) { return x.sec === s.pair; }); });
       if (os.length === 1) F.sec = os[0].sec;
-      else return out + pickSection("Which section?", "", function (sec) { return plural(waitingFor(sec).length, "student") + " waiting"; }, "who");
+      else return out + '<h2 class="ask">Which section?</h2><div class="tiles">' + os.map(function (s) {
+        var label = s.pair ? esc(s.sec) + " + " + esc(s.pair) + " · " + esc(s.course) : esc(s.sec) + " · " + esc(s.course);
+        var n = waitingFor(s.sec).length + (s.pair ? waitingFor(s.pair).length : 0);
+        return tile("fpick", label, plural(n, "student") + " waiting" + (s.pair ? " · these share seats" : ""), ' data-sec="' + esc(s.sec) + '" data-step="who"');
+      }).join("") + "</div>";
+    }
+    var s0 = ST.d.secs.filter(function (x) { return x.sec === F.sec; })[0];
+    if (s0 && s0.pair && !F.picked) {
+      var pa = waitingFor(s0.sec)[0], pb = waitingFor(s0.pair)[0];
+      if (pa && pb) {
+        var desc = function (r) { var so = ST.d.secs.filter(function (x) { return x.sec === r.sec; })[0] || {}; return "Next in " + esc(r.sec) + (so.details ? " · " + esc(so.details) : "") + " · waiting since " + (r.requested ? fmtDay(r.requested) : "setup"); };
+        return out + '<h2 class="ask">Who gets this seat?</h2><p class="muted">Sections ' + esc(s0.sec) + " and " + esc(s0.pair) + " share seats. Each has its own waitlist. Pick the student who gets this one.</p>" +
+          '<div class="tiles">' + [pa, pb].map(function (r) { return tile("fpick", esc(r.name), desc(r), ' data-sec="' + esc(r.sec) + '" data-step="who" data-picked="1"'); }).join("") + "</div>";
+      }
+      if (!pa && pb) F.sec = s0.pair;
     }
     var n = waitingFor(F.sec)[0];
     if (!n) return out + '<div class="card"><p>No one is waiting in ' + esc(F.sec) + ' right now.</p><button class="btn" data-act="home">Back to start</button></div>';
@@ -767,7 +814,7 @@ function createTracker(d) {
       var rq = sheet("Requests"); fmt(rq, "A", "@", 600); fmt(rq, "C", "@", 600); fmt(rq, "H", "ddd m/d h:mm AM/PM", 600); fmt(rq, "I", "ddd m/d h:mm AM/PM", 600);
       var rt = make(rq, "Requests", REQ, []);
       var sc = sheet("Sections"); fmt(sc, "A", "@", 60); fmt(sc, "C", "ddd m/d/yyyy", 60);
-      make(sc, "Sections", ["Section", "Course", "Last day to add", "FinalSent"], []);
+      make(sc, "Sections", ["Section", "Course", "Last day to add", "FinalSent", "Details", "Pair"], []);
       var em = sheet("Emails");
       make(em, "Emails", ["Key", "When it's sent", "Subject", "Message"], EMAIL_DEFAULTS.map(function (e) { return [e.key, e.when, e.subject, e.message]; }));
       em.getRange("D:D").format.columnWidth = 420; em.getRange("A:D").format.wrapText = true;
@@ -983,14 +1030,17 @@ document.addEventListener("submit", function (e) {
   function bad(m) { err.textContent = m; }
   var v = function (n) { var x = f.elements[n]; return x ? x.value.trim() : ""; };
   if (kind === "section") {
-    var orig = v("orig"), sec = orig || v("sec"), course = v("course"), last = v("last");
+    var orig = v("orig"), sec = orig || v("sec"), course = v("course"), last = v("last"), det = v("details"), pr = f.elements.pair ? f.elements.pair.value : "";
     if (!orig) {
       if (!/^\d{3,6}$/.test(sec)) return bad("Type the section number, digits only (like 2982).");
       if (ST.d.secs.some(function (s) { return s.sec === sec; })) return bad("Section " + sec + " is already on your list.");
     }
     if (!last) return bad("Pick the last day to add. It's in InSite or your college's calendar.");
     ST.form = null;
-    var p = orig ? call("editSection", orig, { Course: course, "Last day to add": last }) : call("addSection", sec, course, last);
+    var oldPair = orig ? (ST.d.secs.filter(function (x) { return x.sec === orig; })[0] || {}).pair : "";
+    var p = orig ? call("editSection", orig, { Course: course, "Last day to add": last, Details: det, Pair: pr }) : call("addSection", sec, course, last, { Details: det, Pair: pr });
+    if (oldPair && oldPair !== pr) p = p.then(function () { return call("editSection", oldPair, { Pair: "" }); });
+    if (pr) p = p.then(function () { return call("editSection", pr, { Pair: sec }); });
     run(p.then(function () { if (!orig && ST.d.started) ST.sec = sec; }), orig ? "Section " + sec + " saved." : "Section " + sec + " added.");
   } else if (kind === "manual") {
     var s = f.dataset.sec, name = v("name"), id = v("id"), email = v("email");
@@ -1079,6 +1129,7 @@ ACTIONS.fpick = function (el) {
   if (el.dataset.k2) ST.flow.kind = el.dataset.k2;
   if (el.dataset.sec) ST.flow.sec = el.dataset.sec;
   if (el.dataset.key) { ST.flow.key = el.dataset.key; var r = findReq(el.dataset.key); if (r) ST.flow.sec = r.sec; }
+  ST.flow.picked = !!el.dataset.picked;
   ST.flow.step = el.dataset.step || null; ST.flow.undo = null; ST.open = null; render(); window.scrollTo(0, 0);
 };
 ACTIONS.finvite = function (el) { flowStatus(el.dataset.key, "Invited", "seat"); };

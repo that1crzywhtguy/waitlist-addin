@@ -161,3 +161,6 @@ code{background:var(--raise);border:1px solid var(--edge);border-radius:4px;padd
 #sign .signwho{font:700 1.3rem var(--head);margin-top:.6rem}
 @media print{body *{visibility:hidden}#sign,#sign *{visibility:visible}#sign{position:absolute;left:0;top:0;width:100%;border:0;background:#fff;color:#000}#sign .muted{color:#444}}
 :root[data-theme=paper]{--warn:#8a5a00}
+
+pre.formlist{background:var(--bg);border:1px dashed var(--edge3);border-radius:8px;padding:.6rem .7rem;font:400 .9rem/1.5 var(--body);white-space:pre-wrap;margin:.5rem 0}
+select{appearance:auto}
