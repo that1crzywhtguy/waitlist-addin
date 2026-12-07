@@ -765,7 +765,7 @@ function createTracker(d) {
         front.getRange("A1:AN120").format.font.color = "#C4B59E";
         front.getRange("B3").values = [["Waitlist Tool"]]; front.getRange("B3").format.font.size = 28; front.getRange("B3").format.font.bold = true; front.getRange("B3").format.font.color = "#F5EBD9";
         front.getRange("B5").values = [["Everything happens in the Waitlist Tool. It opens by itself when you open this file."]]; front.getRange("B5").format.font.size = 13;
-        front.getRange("B6").values = [["Closed it? On the Home tab, click Waitlist Tool."]];
+        front.getRange("B6").values = [["Closed it? Click the Waitlist tab at the top, then Waitlist Tool."]];
         front.getRange("B8").values = [["Keep this file's name and folder: OneDrive > Waitlist Tracker > Waitlist Tracker.xlsx"]]; front.getRange("B8").format.font.italic = true; front.getRange("B8").format.font.color = "#7A6248";
         try { front.showGridlines = false; front.showHeadings = false; } catch (e) {}
         front.activate();
