@@ -446,11 +446,24 @@ function stepStart() {
 
 /* ----- main ----- */
 function viewMain() {
-  var d = ST.d, sec = ST.sec;
-  var pills = d.secs.length > 1 ? '<div class="pills" role="group" aria-label="Section">' + d.secs.map(function (s) {
-    return '<button class="pill" aria-pressed="' + (s.sec === sec) + '" data-act="sec" data-sec="' + esc(s.sec) + '"' + tip("Show section " + s.sec + ". The number is how many students are waiting.") + ">" + esc(s.sec) + '<span class="n">' + waitingFor(s.sec).length + "</span></button>";
-  }).join("") + "</div>" : "";
-  return backBar() + header("All my lists", "Every section and student, in order.") + pills + (sec ? sectionView(sec) : '<p class="empty">No sections.</p>');
+  var now = new Date();
+  var label = { Enrolled: "Enrolled", Withdrawn: "Left the list", Removed: "Taken off", Closed: "Closed" };
+  var blocks = ST.d.secs.map(function (s) {
+    var w = waitingFor(s.sec), inv = invitedFor(s.sec), done = doneFor(s.sec);
+    var rows = inv.map(function (r) {
+      var due = r.invited ? new Date(r.invited.getTime() + ST.d.hours * 36e5) : null;
+      var tag = !due ? '<span class="tag">Invite email going out</span>' : due < now ? '<span class="tag warn">Time ran out ' + fmtWhen(due) + "</span>" : '<span class="tag">Has until ' + fmtWhen(due) + "</span>";
+      return '<li><span class="pos">—</span><div class="grow"><div class="who" style="font-size:1.05rem">' + esc(r.name) + '</div><div class="facts">Invited · ID ' + esc(r.id) + "</div>" + tag + "</div></li>";
+    }).concat(w.map(function (r) {
+      return '<li><span class="pos">#' + (r.pos || "") + '</span><div class="grow"><div class="who" style="font-size:1.05rem">' + esc(r.name) + '</div><div class="facts">Waiting · ID ' + esc(r.id) + " · " + (r.source === "InSite waitlist" ? "InSite waitlist" : "Form") + "</div></div></li>";
+    })).join("");
+    return '<div class="card"><h2 style="margin:0">' + esc(s.sec) + ' <span class="muted" style="font-weight:500">' + esc(s.course) + '</span></h2><div class="facts" style="margin-bottom:.4rem">' +
+      (s.closed ? "Closed · final emails sent" : "Last day to add " + (s.last ? fmtDay(s.last) : "not set")) + " · " + w.length + " waiting · " + inv.length + " invited</div>" +
+      (rows ? '<ul class="list">' + rows + "</ul>" : '<p class="empty">No one is waiting or invited.</p>') +
+      (done.length ? '<details class="fold" style="margin-top:.5rem"><summary>Off the list (' + done.length + ')</summary><ul class="list">' + done.map(function (r) {
+        return '<li><div class="grow"><div class="who" style="font-size:1rem">' + esc(r.name) + '</div><div class="facts">' + esc(label[r.status] || r.status) + " · ID " + esc(r.id) + "</div></div></li>"; }).join("") + "</ul></details>" : "") + "</div>";
+  }).join("");
+  return '<div class="setupwrap">' + backBar() + header("Everyone on my waitlists", "This page only shows where things stand. To change anything, go back to start and pick what happened.") + blocks + "</div>";
 }
 function sectionView(sec) {
   var s = ST.d.secs.filter(function (x) { return x.sec === sec; })[0];
@@ -582,7 +595,7 @@ function viewHome() {
     tile("flow", "Add students", "Paste more from the InSite waitlist, or add one student by hand.", ' data-k="add"') +
     tile("flow", "Look up a student", "See where someone is in line, or fix their name, ID or email.", ' data-k="find"') +
     "</div>" +
-    '<button class="btn wide" data-act="go" data-v="main" style="margin:.2rem 0 1.4rem">See all my lists</button>' +
+    '<button class="btn wide" data-act="go" data-v="main" style="margin:.2rem 0 1.4rem">See everyone on my waitlists</button>' +
     '<h2 class="ask small-ask">Settings and new term</h2><div class="tiles small">' +
     tile("go", "Your details", "Name, signature, form link, invite hours.", ' data-v="settings"') +
     tile("go", "Student emails", "Change what each email says.", ' data-v="emails"') +
