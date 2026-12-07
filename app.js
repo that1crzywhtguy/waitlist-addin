@@ -46,7 +46,8 @@ function docSetting(k, v) {
 function tableObjects(h, rows) {
   return rows.map(function (r, i) { var o = { _i: i }; h.forEach(function (c, j) { o[c] = r[j]; }); return o; });
 }
-function load() {
+var WINDOW = /[?&]mode=window/.test(location.search);
+function readRaw() {
   return Excel.run(function (ctx) {
     var names = ["Requests", "Sections", "Settings"];
     var tbs = names.map(function (n) { var t = ctx.workbook.tables.getItemOrNullObject(n); t.load("name"); return t; });
@@ -59,10 +60,14 @@ function load() {
       return ctx.sync().then(function () {
         var out = {};
         names.forEach(function (n, k) { out[n] = { cols: parts[k].h.values[0], rows: tableObjects(parts[k].h.values[0], parts[k].b.values) }; });
+        out.noWaitlist = docSetting("wl.noWaitlist") || [];
         return out;
       });
     });
-  }).then(function (raw) {
+  });
+}
+function load() { return (WINDOW ? rpc("readRaw", []) : readRaw()).then(applyRaw); }
+function applyRaw(raw) {
     if (!raw) { ST.d = null; return; }
     var set = {};
     raw.Settings.rows.forEach(function (r) { set[str(r.Setting)] = r.Value; });
@@ -74,11 +79,10 @@ function load() {
         status: str(r.Status), pos: r.Position === "" ? null : Number(r.Position), order: Number(r.Order) || 0,
         invited: toDate(r.Invited), sent: str(r.SentStatus), notes: str(r.Notes) };
     });
-    ST.d = { set: set, secs: secs, reqs: reqs, hours: parseInt(set.InviteWindowHours, 10) || 24, started: str(set.TermStarted), reqCols: raw.Requests.cols };
+    ST.d = { set: set, secs: secs, reqs: reqs, hours: parseInt(set.InviteWindowHours, 10) || 24, started: str(set.TermStarted), noWaitlist: raw.noWaitlist || [] };
     ST.fresh = new Date();
     if (ST.sec && !secs.some(function (s) { return s.sec === ST.sec; })) ST.sec = null;
     if (!ST.sec && secs.length) ST.sec = secs[0].sec;
-  });
 }
 
 /* ---------------- writing ---------------- */
@@ -219,6 +223,21 @@ function tidy() {
   }).catch(function () {});
 }
 
+function setTermStarted(v) { return Excel.run(function (ctx) { return setSetting(ctx, "TermStarted", v).then(function () { return ctx.sync(); }); }); }
+function setNoWaitlist(a) { docSetting("wl.noWaitlist", a); return Promise.resolve(); }
+var BACK = { readRaw: readRaw, updateRequest: updateRequest, addStudents: addStudents, addSection: addSection, editSection: editSection,
+  saveSettings: saveSettings, clearTerm: clearTerm, showSheet: showSheet, setTermStarted: setTermStarted, setNoWaitlist: setNoWaitlist };
+/* In the big window, every read and write goes through the panel, which owns the tracker. */
+var RPC = { seq: 0, wait: {} };
+function rpc(fn, args) {
+  return new Promise(function (res, rej) {
+    var id = ++RPC.seq; RPC.wait[id] = { res: res, rej: rej };
+    Office.context.ui.messageParent(JSON.stringify({ id: id, fn: fn, args: args }));
+    setTimeout(function () { if (RPC.wait[id]) { delete RPC.wait[id]; rej(new Error("The tracker didn't answer. Keep the Excel tab open, then try again.")); } }, 30000);
+  });
+}
+function call(fn) { var args = [].slice.call(arguments, 1); return WINDOW ? rpc(fn, args) : BACK[fn].apply(null, args); }
+
 /* ---------------- InSite paste parser ---------------- */
 var HEADER_WORDS = /^(student\s*name|name|student\s*id|id|preferred\s*e-?mail|e-?mail|academic\s*program|program|waitlist(ed)?|rank|position|status|date|time|phone|class|level|units?|grade|#)$/i;
 function looksLikeName(c) {
@@ -265,7 +284,7 @@ function waitingFor(sec) {
 function invitedFor(sec) { return reqsFor(sec).filter(function (r) { return r.status === "Invited"; }); }
 function doneFor(sec) { return reqsFor(sec).filter(function (r) { return !ACTIVE[r.status]; }); }
 function insiteCount(sec) { return reqsFor(sec).filter(function (r) { return r.source === "InSite waitlist"; }).length; }
-function noWaitlist() { return docSetting("wl.noWaitlist") || []; }
+function noWaitlist() { return ST.d.noWaitlist || []; }
 function waitlistDone(sec) { return insiteCount(sec) > 0 || noWaitlist().indexOf(sec) >= 0; }
 function addPeriodOver() {
   var t = today();
@@ -281,6 +300,7 @@ function emailTag(r) {
 function render() {
   var app = $("#app");
   if (!ST.d) { app.innerHTML = viewNotTracker(); return; }
+  if (!WINDOW && !ST.inPanel) { app.innerHTML = viewLauncher(); return; }
   var v = ST.view;
   if (!v) v = ST.d.started ? "main" : "setup";
   var html = v === "settings" ? viewSettings() : v === "clear" ? viewClear() : v === "setup" ? viewSetup() : viewMain();
@@ -289,7 +309,8 @@ function render() {
 }
 function header(title, sub, back) {
   return '<div class="top"><div><h1>' + esc(title) + '</h1>' + (sub ? '<div class="sub">' + sub + '</div>' : "") + '</div>' +
-    (back ? '<button class="iconbtn" data-act="go" data-v="' + back + '">Close</button>' : "") + "</div>";
+    (back ? '<button class="iconbtn" data-act="go" data-v="' + back + '">Close</button>' :
+      WINDOW ? '<button class="iconbtn" data-act="closewin">Close the window</button>' : "") + "</div>";
 }
 function viewNotTracker() {
   return header("Waitlist Tool") + '<div class="card"><p>This file isn\'t a Waitlist Tracker, so there\'s nothing for the tool to show here.</p>' +
@@ -309,7 +330,7 @@ function viewSetup() {
   var s = ST.step;
   var bars = [1, 2, 3].map(function (n) { return '<span class="' + (n === s ? "on" : n < s ? "done" : "") + '"></span>'; }).join("");
   var body = s === 1 ? stepSections() : s === 2 ? stepWaitlists() : stepStart();
-  return header("Set up this term", "Step " + s + " of 3") + '<div class="steps" aria-hidden="true">' + bars + "</div>" + body;
+  return '<div class="setupwrap">' + header("Set up this term", "Step " + s + " of 3") + '<div class="steps" aria-hidden="true">' + bars + "</div>" + body + "</div>";
 }
 function sectionForm(prefill) {
   prefill = prefill || {};
@@ -410,7 +431,7 @@ function sectionView(sec) {
     '<button class="btn sm" data-act="editsec" data-sec="' + esc(sec) + '">Change</button></div>';
   var form = ST.form && ST.form.kind === "section" ? sectionForm(ST.form.pre) : "";
   var paste = ST.paste[sec] ? '<div class="card hot"><h3>Add from the InSite waitlist</h3>' + pasteCard(sec) + "</div>" : "";
-  return head + form + paste + nextCard(sec, w, s) + invitedCard(inv) + waitingCard(w) + doneCard(done);
+  return head + form + paste + '<div class="cols"><div>' + nextCard(sec, w, s) + invitedCard(inv) + "</div><div>" + waitingCard(w) + doneCard(done) + "</div></div>";
 }
 function confirmBox(key, text, yes, act, extra, danger) {
   if (ST.open !== key) return "";
@@ -504,13 +525,13 @@ var ACTIONS = {
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback); else fallback();
     function fallback() { var a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); done(); } catch (e) { toast("Select the ID and press Ctrl+C.", true); } a.remove(); }
   },
-  invite: function (el) { var r = findReq(el.dataset.key); run(updateRequest(r.key, { Status: "Invited", OnDeck: "-" }), r.name + " is marked invited. Their email goes out within about 5 minutes."); },
-  registered: function (el) { var r = findReq(el.dataset.key); run(updateRequest(r.key, { Status: "Enrolled", OnDeck: "-" }), r.name + " is enrolled."); },
-  noreg: function (el) { var r = findReq(el.dataset.key); run(updateRequest(r.key, { Status: "Removed", OnDeck: "-" }), r.name + " is off the list. The next student is at the top."); },
-  off: function (el) { var r = findReq(el.dataset.key); run(updateRequest(r.key, { Status: "Removed", OnDeck: "-" }), r.name + " is off the list."); },
+  invite: function (el) { var r = findReq(el.dataset.key); run(call("updateRequest", r.key, { Status: "Invited", OnDeck: "-" }), r.name + " is marked invited. Their email goes out within about 5 minutes."); },
+  registered: function (el) { var r = findReq(el.dataset.key); run(call("updateRequest", r.key, { Status: "Enrolled", OnDeck: "-" }), r.name + " is enrolled."); },
+  noreg: function (el) { var r = findReq(el.dataset.key); run(call("updateRequest", r.key, { Status: "Removed", OnDeck: "-" }), r.name + " is off the list. The next student is at the top."); },
+  off: function (el) { var r = findReq(el.dataset.key); run(call("updateRequest", r.key, { Status: "Removed", OnDeck: "-" }), r.name + " is off the list."); },
   newsec: function () { ST.form = { kind: "section", pre: null }; if (ST.view === "main" || (ST.d.started && !ST.view)) ST.view = "main"; render(); },
   editsec: function (el) { var s = ST.d.secs.filter(function (x) { return x.sec === el.dataset.sec; })[0]; ST.form = { kind: "section", pre: s }; render(); },
-  delsec: function (el) { run(editSection(el.dataset.sec, null), "Section " + el.dataset.sec + " removed."); },
+  delsec: function (el) { run(call("editSection", el.dataset.sec, null), "Section " + el.dataset.sec + " removed."); },
   cancelform: function () { ST.form = null; render(); },
   openpaste: function (el) { var s = el.dataset.sec || ST.sec; if (!s) return; ST.paste[s] = { text: "", rows: null, manual: false }; ST.sec = s; render(); },
   closepaste: function (el) { delete ST.paste[el.dataset.sec]; render(); },
@@ -518,21 +539,21 @@ var ACTIONS = {
   droprow: function (el) { var p = ST.paste[el.dataset.sec]; p.rows.splice(+el.dataset.i, 1); render(); },
   addpaste: function (el) {
     var sec = el.dataset.sec, rows = ST.paste[sec].rows;
-    run(addStudents(sec, rows).then(function (r) { delete ST.paste[sec]; return r; }), function (r) {
+    run(call("addStudents", sec, rows).then(function (r) { delete ST.paste[sec]; return r; }), function (r) {
       return plural(r.added, "student") + " added to " + sec + "." + (r.skipped ? " " + plural(r.skipped, "student was", "students were") + " already on the list." : "") + (r.added ? " Their emails go out within about 5 minutes." : "");
     });
   },
-  nolist: function (el) { var a = noWaitlist(); a.push(el.dataset.sec); docSetting("wl.noWaitlist", a); render(); },
-  undolist: function (el) { docSetting("wl.noWaitlist", noWaitlist().filter(function (x) { return x !== el.dataset.sec; })); render(); },
+  nolist: function (el) { run(call("setNoWaitlist", noWaitlist().concat([el.dataset.sec]))); },
+  undolist: function (el) { run(call("setNoWaitlist", noWaitlist().filter(function (x) { return x !== el.dataset.sec; }))); },
   start: function () {
-    run(Excel.run(function (ctx) { return setSetting(ctx, "TermStarted", fmtDay(new Date())).then(function () { return ctx.sync(); }); })
+    run(call("setTermStarted", fmtDay(new Date()))
       .then(function () { ST.step = null; ST.view = "main"; }), "The term is started. This panel now runs the add period.");
   },
   emails: function () {
-    showSheet("Emails").then(function () { toast("The Emails tab is open on the left. Change the yellow cells; a blank cell uses the built-in wording. It hides again the next time you open the file."); })
+    call("showSheet", "Emails").then(function () { toast("The Emails tab is open on the left. Change the yellow cells; a blank cell uses the built-in wording. It hides again the next time you open the file."); })
       .catch(function (e) { toast("Couldn't open the Emails tab: " + (e.message || e), true); });
   },
-  doclear: function () { run(clearTerm().then(function () { ST.view = null; ST.step = 1; ST.sec = null; }), "Last term is cleared. Set up the new term."); }
+  doclear: function () { run(call("clearTerm").then(function () { ST.view = null; ST.step = 1; ST.sec = null; }), "Last term is cleared. Set up the new term."); }
 };
 
 document.addEventListener("click", function (e) {
@@ -577,33 +598,88 @@ document.addEventListener("submit", function (e) {
     }
     if (!last) return bad("Pick the last day to add. It's in InSite or your college's calendar.");
     ST.form = null;
-    var p = orig ? editSection(orig, { Course: course, "Last day to add": last }) : addSection(sec, course, last);
+    var p = orig ? call("editSection", orig, { Course: course, "Last day to add": last }) : call("addSection", sec, course, last);
     run(p.then(function () { if (!orig && ST.d.started) ST.sec = sec; }), orig ? "Section " + sec + " saved." : "Section " + sec + " added.");
   } else if (kind === "manual") {
     var s = f.dataset.sec, name = v("name"), id = v("id"), email = v("email");
     if (!name) return bad("Type the student's name.");
     if (!/^\d{7}$/.test(id)) return bad("The student ID is 7 digits.");
     if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) return bad("Type the student's email.");
-    run(addStudents(s, [{ name: name, id: id, email: email.toLowerCase() }]).then(function (r) { ST.paste[s].manual = false; return r; }),
+    run(call("addStudents", s, [{ name: name, id: id, email: email.toLowerCase() }]).then(function (r) { ST.paste[s].manual = false; return r; }),
       function (r) { return r.added ? name + " added to " + s + ". Their email goes out within about 5 minutes." : name + " is already on the list for " + s + "."; });
   } else if (kind === "settings") {
     var hrs = v("InviteWindowHours");
     if (!/^\d+$/.test(hrs) || +hrs < 1) return bad("Hours must be a whole number, like 24.");
-    run(saveSettings({ TeacherName: v("TeacherName"), TeacherEmail: v("TeacherEmail"), InviteWindowHours: +hrs, Signature: f.elements.Signature.value, FinalNote: f.elements.FinalNote.value })
+    run(call("saveSettings", { TeacherName: v("TeacherName"), TeacherEmail: v("TeacherEmail"), InviteWindowHours: +hrs, Signature: f.elements.Signature.value, FinalNote: f.elements.FinalNote.value })
       .then(function () { ST.view = "main"; }), "Your details are saved.");
   }
 });
 
+/* ---------------- the big window ---------------- */
+var DLG = null;
+function openWindow() {
+  if (DLG) return;
+  var url = location.href.split("?")[0].replace(/taskpane\.html$/, "taskpane.html") + "?mode=window&v=" + Date.now();
+  Office.context.ui.displayDialogAsync(url, { height: 94, width: 96, displayInIframe: true }, function (res) {
+    if (res.status !== Office.AsyncResultStatus.Succeeded) {
+      ST.winErr = "The window didn't open (" + (res.error && res.error.message || "unknown reason") + "). You can use the tool here in the panel.";
+      render(); return;
+    }
+    DLG = res.value; ST.winErr = null; render();
+    DLG.addEventHandler(Office.EventType.DialogMessageReceived, function (arg) {
+      var m; try { m = JSON.parse(arg.message); } catch (e) { return; }
+      if (m.fn === "close") { DLG.close(); DLG = null; load().then(render); return; }
+      var f = BACK[m.fn];
+      var p = f ? Promise.resolve().then(function () { return f.apply(null, m.args || []); }) : Promise.reject(new Error("Unknown request " + m.fn));
+      p.then(function (r) { reply({ id: m.id, result: r === undefined ? null : r }); if (m.fn !== "readRaw") load().then(render); },
+             function (e) { reply({ id: m.id, err: (e && e.message) || String(e) }); });
+    });
+    DLG.addEventHandler(Office.EventType.DialogEventReceived, function () { DLG = null; load().then(render); });
+  });
+}
+function reply(o) { try { DLG && DLG.messageChild(JSON.stringify(o)); } catch (e) {} }
+function viewLauncher() {
+  var d = ST.d, sub = d.started ? (addPeriodOver() ? "The add period is over" : "Add period · started " + esc(d.started)) : "Not set up for this term yet";
+  var lines = d.secs.map(function (s) {
+    return '<li><div class="grow"><div class="who">' + esc(s.sec) + ' <span class="muted small">' + esc(s.course) + '</span></div><div class="facts">' + waitingFor(s.sec).length + " waiting · " + invitedFor(s.sec).length + " invited</div></div></li>";
+  }).join("");
+  return header("Waitlist Tool", sub) +
+    (ST.winErr ? '<div class="banner">' + esc(ST.winErr) + "</div>" : "") +
+    '<div class="card">' + (DLG ? '<p>The Waitlist Tool is open in its own window.</p>' : '<p>The Waitlist Tool opens in its own window, over this spreadsheet.</p>') +
+    '<button class="btn pri wide" data-act="openwin"' + (DLG ? " disabled" : "") + ">" + (DLG ? "Window is open" : "Open the Waitlist Tool") + "</button>" +
+    (lines ? '<ul class="list" style="margin-top:.8rem">' + lines + "</ul>" : "") + "</div>" +
+    '<p><button class="linkish" data-act="inpanel">Use it here in the panel instead</button></p>';
+}
+ACTIONS.openwin = function () { openWindow(); };
+ACTIONS.inpanel = function () { ST.inPanel = true; render(); };
+ACTIONS.closewin = function () { Office.context.ui.messageParent(JSON.stringify({ fn: "close" })); };
+
 /* ---------------- start ---------------- */
 Office.onReady(function (info) {
+  if (WINDOW) {
+    document.body.classList.add("window");
+    Office.context.ui.addHandlerAsync(Office.EventType.DialogParentMessageReceived, function (arg) {
+      var m; try { m = JSON.parse(arg.message); } catch (e) { return; }
+      var w = RPC.wait[m.id]; if (!w) return; delete RPC.wait[m.id];
+      m.err ? w.rej(new Error(m.err)) : w.res(m.result);
+    }, function () {
+      load().then(render).catch(function (e) { $("#app").innerHTML = '<div class="card"><p>The window couldn\'t reach the tracker: ' + esc(e.message || e) + '</p><button class="btn" data-act="refresh">Try again</button></div>'; });
+    });
+    setInterval(function () {
+      if (ST.busy || ST.open || ST.form || Object.keys(ST.paste).length || document.hidden) return;
+      load().then(render).catch(function () {});
+    }, 30000);
+    return;
+  }
   if (info.host !== Office.HostType.Excel) { $("#app").innerHTML = "<p>Open this inside Excel.</p>"; return; }
   if (!Office.context.requirements.isSetSupported("ExcelApi", "1.9")) { $("#app").innerHTML = "<p>This Excel is too old for the Waitlist Tool. Use Excel on the web.</p>"; return; }
   try {
-    if (Office.context.requirements.isSetSupported("TaskPaneApi", "1.1")) Office.extensionLifeCycle.taskpane.setWidth(500);
+    if (Office.context.requirements.isSetSupported("TaskPaneApi", "1.1")) Office.extensionLifeCycle.taskpane.setWidth(350);
   } catch (e) {}
   tidy().then(load).then(function () {
     if (ST.d && !docSetting("Office.AutoShowTaskpaneWithDocument")) docSetting("Office.AutoShowTaskpaneWithDocument", true);
     render();
+    if (ST.d && Office.context.requirements.isSetSupported("DialogApi", "1.2")) openWindow();
   }).catch(function (e) { $("#app").innerHTML = '<div class="card"><p>The panel couldn\'t read the tracker: ' + esc(e.message || e) + '</p><button class="btn" data-act="refresh">Try again</button></div>'; });
   setInterval(function () {
     if (ST.busy || ST.open || ST.form || Object.keys(ST.paste).length || document.hidden) return;
