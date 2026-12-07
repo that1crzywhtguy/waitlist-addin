@@ -255,7 +255,10 @@ function tidy() {
 
 function setTermStarted(v) { return Excel.run(function (ctx) { return setSetting(ctx, "TermStarted", v).then(function () { return ctx.sync(); }); }); }
 function setTheme(t) { docSetting("wl.theme", t); return Promise.resolve(); }
-function applyTheme(t) { if (t === "dvc") document.documentElement.setAttribute("data-theme", "dvc"); else document.documentElement.removeAttribute("data-theme"); }
+function applyTheme(t) {
+  var map = { "dvc": "dvc", "dvc-dark": "dvcdark", "ember-light": "paper" };
+  if (map[t]) document.documentElement.setAttribute("data-theme", map[t]); else document.documentElement.removeAttribute("data-theme");
+}
 function setNoWaitlist(a) { docSetting("wl.noWaitlist", a); return Promise.resolve(); }
 var BACK = { createTracker: function (d) { return createTracker(d); }, saveEmails: function (l) { return saveEmails(l); }, readRaw: readRaw, updateRequest: updateRequest, addStudents: addStudents, addSection: addSection, editSection: editSection,
   saveSettings: saveSettings, clearTerm: clearTerm, showSheet: showSheet, setTermStarted: setTermStarted, setNoWaitlist: setNoWaitlist, setTheme: setTheme };
@@ -601,7 +604,7 @@ function viewHome() {
     tile("go", "Student emails", "Change what each email says.", ' data-v="emails"') +
     tile("go", "Door sign", "Print the QR code sign for your door.", ' data-v="sign"') +
     tile("flow", "Your sections", "Add a section, or change a last day to add.", ' data-k="sections"') +
-    tile("go", "Theme", "Ember or DVC look.", ' data-v="theme"') +
+    tile("go", "Theme", "Ember or DVC, light or dark.", ' data-v="theme"') +
     tile("go", "Start a new term", "Clear last term's sections and students.", ' data-v="clear"') +
     "</div>";
 }
@@ -829,8 +832,10 @@ function viewSign() {
 
 /* ----- theme ----- */
 var THEMES = [
-  { id: "ember", name: "Ember", ds: "Dark, with an orange accent.", sw: ["#0d0907", "#17110d", "#fd5a1e", "#f5ebd9"] },
-  { id: "dvc", name: "DVC", ds: "Light, in DVC green.", sw: ["#f3f6f4", "#ffffff", "#1b6b3a", "#122219"] }
+  { id: "ember", name: "Ember dark", ds: "Dark, with an orange accent.", sw: ["#0d0907", "#17110d", "#fd5a1e", "#f5ebd9"] },
+  { id: "ember-light", name: "Ember light", ds: "Light, with an orange accent.", sw: ["#f5efe4", "#fffcf6", "#d64200", "#1f160e"] },
+  { id: "dvc-dark", name: "DVC dark", ds: "Dark, in DVC green.", sw: ["#0b1410", "#111e17", "#3fa86a", "#e9f2ec"] },
+  { id: "dvc", name: "DVC light", ds: "Light, in DVC green.", sw: ["#f3f6f4", "#ffffff", "#1b6b3a", "#122219"] }
 ];
 function viewTheme() {
   var cur = ST.d.theme || "";
