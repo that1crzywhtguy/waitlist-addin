@@ -625,17 +625,6 @@ function viewMain() {
   }).join("");
   return '<div class="setupwrap">' + backBar() + header("Everyone on my waitlists", "This page only shows where things stand. To change anything, go back to start and pick what happened.") + blocks + "</div>";
 }
-function sectionView(sec) {
-  var s = ST.d.secs.filter(function (x) { return x.sec === sec; })[0];
-  var w = waitingFor(sec), inv = invitedFor(sec), done = doneFor(sec);
-  var head = '<div class="row" style="justify-content:space-between;margin-bottom:.6rem"><div><h2 style="margin:0">' + esc(sec) + ' <span class="muted" style="font-weight:500">' + esc(s.course) + "</span></h2>" +
-    '<div class="facts">' + (s.closed ? "Closed · final emails sent" : "Last day to add " + (s.last ? fmtDay(s.last) : "not set")) + " · " + w.length + " waiting · " + inv.length + " invited</div></div>" +
-    '<button class="btn sm" data-act="editsec" data-sec="' + esc(sec) + '"' + tip("Change this section's course name or last day to add.") + '>Change</button></div>';
-  var form = ST.form && ST.form.kind === "section" ? sectionForm(ST.form.pre) : "";
-  var paste = ST.paste[sec] ? '<div class="card hot"><h3>Add from the InSite waitlist</h3>' + pasteCard(sec) + "</div>" : "";
-  if (ST.form && ST.form.kind === "manual" && ST.form.sec === sec) paste += '<div class="card hot">' + manualForm(sec) + '<button class="btn sm" data-act="cancelform" style="margin-top:.5rem">Cancel</button></div>';
-  return head + form + paste + '<div class="cols"><div>' + nextCard(sec, w, s) + invitedCard(inv) + "</div><div>" + waitingCard(w) + doneCard(done) + "</div></div>";
-}
 function moreLink(r) {
   return '<button class="linkish" data-act="more" data-key="' + esc(r.key) + '"' + tip("Fix " + first(r.name) + "'s name, ID or email, add a note, or see their history.") + ">" + (ST.more === r.key ? "Hide details" : "More") + "</button>";
 }
@@ -658,56 +647,6 @@ function moreBox(r) {
 function confirmBox(key, text, yes, act, extra, danger) {
   if (ST.open !== key) return "";
   return '<div class="confirm"><p>' + text + '</p><div class="row"><button class="btn ' + (danger ? "danger" : "pri") + '" data-act="' + act + '" data-key="' + esc(extra) + '" autofocus>' + yes + '</button><button class="btn" data-act="cancel">Cancel</button></div></div>';
-}
-function nextCard(sec, w, s) {
-  if (s.closed) return "";
-  var n = w[0];
-  if (!n) return '<div class="card"><h3>Seat open?</h3><p class="empty">No one is waiting in ' + esc(sec) + ". When a student asks through your form, they show up here within about 5 minutes.</p></div>";
-  var k = "inv:" + n.key;
-  return '<div class="card hot"><div class="kicker"' + tip("When a seat opens in InSite, this is who gets it. Students are in line in the order they reached you, from InSite or your form.") + '>When a seat opens</div><h3 style="margin-top:.3rem">Next in line: #' + (n.pos || 1) + "</h3>" +
-    '<div class="who">' + esc(n.name) + '</div><div class="facts">' + esc(n.source === "InSite waitlist" ? "InSite waitlist" : "Asked through your form") + " · " + esc(n.email) + "</div>" + (emailTag(n) ? "<div>" + emailTag(n) + "</div>" : "") +
-    '<div class="idbox"><span class="small muted">ID</span><b>' + esc(n.id) + '</b><button class="btn sm" data-act="copy" data-text="' + esc(n.id) + '"' + tip("Copies the student ID, so you can paste it into InSite.") + ">Copy ID</button></div>" +
-    '<ol class="how"><li><a class="btn sm" href="' + INSITE + '" target="_blank" rel="noopener"' + tip("Opens InSite in a new tab.") + '>Open InSite ↗</a> Then click section ' + esc(sec) + ", and give this ID an add authorization.</li><li>Then come back and click the button.</li></ol>" +
-    (ST.open === k ? "" : '<button class="btn pri wide" data-act="ask" data-key="' + k + '"' + tip("Marks " + first(n.name) + " invited. They get an email saying they have " + ST.d.hours + " hours to register. You confirm first.") + ">I sent " + esc(first(n.name)) + " the add authorization</button>") +
-    confirmBox(k, "Mark " + esc(n.name) + " as invited? They get an email within about 5 minutes saying they have " + ST.d.hours + " hours to register.", "Yes, mark invited", "invite", n.key) +
-    (ST.open === "off:" + n.key ? confirmBox("off:" + n.key, "Take " + esc(n.name) + " off the list? They get an email saying they're off the waitlist, and everyone behind them moves up.", "Yes, take them off", "off", n.key, true) :
-      ST.open === k ? "" : '<div class="row" style="margin-top:.6rem;gap:1rem"><button class="linkish" data-act="ask" data-key="off:' + esc(n.key) + '"' + tip("For a student who dropped out, already got in another way, or shouldn't be on the list. They get an email saying they're off the waitlist.") + ">Take " + esc(first(n.name)) + " off the list instead</button>" + moreLink(n) + "</div>") +
-    moreBox(n) + "</div>";
-}
-function invitedCard(inv) {
-  if (!inv.length) return "";
-  var now = new Date();
-  return '<div class="card"><h3' + tip("Students you sent an add authorization. Check InSite to see if they registered.") + ">Invited</h3><ul class=\"list\">" + inv.map(function (r) {
-    var due = r.invited ? new Date(r.invited.getTime() + ST.d.hours * 36e5) : null;
-    var late = due && due < now;
-    var when = !r.invited ? '<span class="tag"' + tip("Their invite email goes out within about 5 minutes. The deadline starts then.") + ">Invite email going out</span>" :
-      late ? '<span class="tag warn"' + tip("Their time to register is up. Check InSite, then click Registered or Didn't register.") + ">Window ended " + fmtWhen(due) + "</span>" :
-      '<span class="tag"' + tip("The deadline in their invite email.") + ">Has until " + fmtWhen(due) + "</span>";
-    var kr = "reg:" + r.key, kn = "nor:" + r.key;
-    return '<li><div class="grow"><div class="who">' + esc(r.name) + '</div><div class="facts">ID ' + esc(r.id) + "</div><div>" + when + "</div>" +
-      (ST.open === kr || ST.open === kn ? "" : '<div class="row" style="margin-top:.45rem"><button class="btn sm pri" data-act="ask" data-key="' + kr + '"' + tip("They're in the class. They come off the waitlist. No email goes to them.") + '>Registered</button><button class="btn sm" data-act="ask" data-key="' + kn + '"' + tip("They didn't register in time. They get an email saying the seat went to the next student, and the next student moves to the top.") + ">Didn't register</button>" + moreLink(r) + "</div>") +
-      confirmBox(kr, "Mark " + esc(r.name) + " as enrolled? They come off the waitlist. No email goes to them.", "Yes, enrolled", "registered", r.key) +
-      confirmBox(kn, "Take " + esc(r.name) + " off the list? They get an email saying the seat went to the next student. Revoke their add authorization in InSite if you haven't.", "Yes, take them off", "noreg", r.key, true) +
-      moreBox(r) + "</div></li>";
-  }).join("") + "</ul></div>";
-}
-function waitingCard(w) {
-  if (w.length < 2) return "";
-  return '<div class="card"><h3' + tip("Everyone else in line, in order. When the student at the top gets a seat, everyone moves up and gets an email with their new place.") + ">Waiting</h3><ul class=\"list\">" + w.slice(1).map(function (r) {
-    var k = "off:" + r.key;
-    return '<li><span class="pos"' + tip("Place in line.") + ">#" + (r.pos || "") + '</span><div class="grow"><div class="who">' + esc(r.name) + '</div><div class="facts">ID ' + esc(r.id) + " · " + (r.source === "InSite waitlist" ? "InSite" : "Form") + "</div>" + emailTag(r) +
-      confirmBox(k, "Take " + esc(r.name) + " off the list? They get an email saying they're off the waitlist, and everyone behind them moves up.", "Yes, take them off", "off", r.key, true) +
-      (ST.open === k ? "" : '<div class="row" style="margin-top:.3rem">' + moreLink(r) + "</div>") + moreBox(r) + "</div>" +
-      (ST.open === k ? "" : '<button class="btn sm" data-act="ask" data-key="' + k + '"' + tip("They get an email saying they're off the waitlist. You confirm first.") + ">Take off</button>") + "</li>";
-  }).join("") + "</ul></div>";
-}
-function doneCard(done) {
-  if (!done.length) return "";
-  var label = { Enrolled: "Enrolled", Withdrawn: "Left the list", Removed: "Taken off", Closed: "Closed" };
-  return '<details class="fold card"' + (done.some(function (r) { return r.key === ST.more; }) ? " open" : "") + '><summary' + tip("Students no longer waiting: enrolled, left the list, or taken off.") + ">Off the list (" + done.length + ")</summary><ul class=\"list\">" + done.map(function (r) {
-    return '<li><div class="grow"><div class="who" style="font-size:1rem">' + esc(r.name) + '</div><div class="facts">' + esc(label[r.status] || r.status) + " · ID " + esc(r.id) + "</div>" +
-      '<div class="row" style="margin-top:.3rem">' + moreLink(r) + "</div>" + moreBox(r) + "</div></li>";
-  }).join("") + "</ul></details>";
 }
 function searchBox() {
   var q = (ST.q || "").trim().toLowerCase();
