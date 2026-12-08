@@ -513,11 +513,11 @@ function pasteCard(sec) {
     "<li>Open the waitlist. Select the whole list and copy it (Ctrl+C).</li><li>Click in the box below and paste (Ctrl+V).</li></ol>" +
     '<label for="paste-' + esc(sec) + '">InSite waitlist for ' + esc(sec) + '</label><textarea id="paste-' + esc(sec) + '" data-paste="' + esc(sec) + '" autofocus placeholder="Paste here">' + esc(p.text) + "</textarea>" +
     (parsedNone ? '<p class="err">No student IDs found in what you pasted. Copy the list again, or add the students one at a time below.</p>' : "") +
-    (sync ? syncSummary(sy) : (rows.length ? '<p><b>' + plural(rows.length, "student") + " found</b>, in InSite order. Check the names, then add them.</p>" : "")) + prev +
+    (sync ? syncSummary(sy) : (rows.length ? '<p><b>' + plural(rows.length, "student") + " found</b>, in InSite order. Check the names, then put them on the waitlist.</p>" : "")) + prev +
     (missing ? '<p class="err">' + plural(missing, "student") + " without an email won't get any emails. Type the email in, or leave them out.</p>" : "") +
     (rows.length ? '<p class="small muted">' + (sync ? "New students go to the end of the line and get an email with their place within about 5 minutes." : "Each student gets an email with their place in line within about 5 minutes.") + "</p>" : "") +
-    '<div class="row"><button class="btn pri" data-act="addpaste" data-sec="' + esc(sec) + '"' + ((sync ? (rows.length || sy.gone.length) : rows.length) && !missing ? "" : " disabled") + ">" + (sync ? "Sync " + esc(sec) : "Add " + (rows.length ? plural(rows.length, "student") : "students")) + '</button><button class="btn" data-act="closepaste" data-sec="' + esc(sec) + '">Cancel</button></div>' +
-    (p.manual ? manualForm(sec) : '<button class="linkish" data-act="manual" data-sec="' + esc(sec) + '">Paste not working? Add a student by hand</button>') + "</div>";
+    '<div class="row"><button class="btn pri" data-act="addpaste" data-sec="' + esc(sec) + '"' + ((sync ? (rows.length || sy.gone.length) : rows.length) && !missing ? "" : " disabled") + ">" + (sync ? "Sync " + esc(sec) : "Put " + (rows.length ? plural(rows.length, "student") : "students") + " on the waitlist") + '</button><button class="btn" data-act="closepaste" data-sec="' + esc(sec) + '">Cancel</button></div>' +
+    (p.manual ? manualForm(sec) : '<button class="linkish" data-act="manual" data-sec="' + esc(sec) + '">Paste not working? Put a student on the waitlist by hand</button>') + "</div>";
 }
 function syncDiff(sec, rows) {
   var mine = ST.d.reqs.filter(function (r) { return r.sec === sec; });
@@ -535,12 +535,12 @@ function syncSummary(sy) {
       g.map(function (r) { return "<li>" + esc(r.name) + " (ID " + esc(r.id) + ")</li>"; }).join("") + "</ul>" : "");
 }
 function manualForm(sec) {
-  return '<form class="stack" data-form="manual" data-sec="' + esc(sec) + '"><h3>Add a student by hand</h3>' +
+  return '<form class="stack" data-form="manual" data-sec="' + esc(sec) + '"><h3>Put a student on the waitlist by hand</h3>' +
     '<div class="field"><label for="m-name">Name</label><input id="m-name" name="name" type="text" autofocus></div>' +
     '<div class="field"><label for="m-id">Student ID</label><input id="m-id" name="id" type="text" inputmode="numeric"></div>' +
     '<div class="field"><label for="m-email">Email</label><input id="m-email" name="email" type="email"></div>' +
-    '<p class="err" data-err></p><div class="row"><button class="btn pri" type="submit">Add to the list</button></div>' +
-    '<p class="small muted">They go after the students already on the list. Add them in InSite order.</p></form>';
+    '<p class="err" data-err></p><div class="row"><button class="btn pri" type="submit">Put on the waitlist</button></div>' +
+    '<p class="small muted">They go after the students already on the list. Enter them in InSite order.</p></form>';
 }
 var FORM_TEMPLATE = "https://forms.cloud.microsoft/Pages/ShareFormPage.aspx?id=SmlUw-XMn0iyo6Kp0m4MP-3gh2j-gTRKvk3DHKrSKmdUQlUzVlZBRzBMTkRLQlVTSVdPQzg4T1M5MS4u&sharetoken=aciAUms56Wpa9fU5FJDO";
 function formEditLink(u) { var m = String(u || "").match(/[?&]id=([^&]+)/); return m ? "https://forms.office.com/Pages/DesignPageV2.aspx?subpage=design&id=" + m[1] : "https://forms.office.com"; }
@@ -643,7 +643,7 @@ function viewHelp() {
     "<li><b>A student registered.</b> They come off the waitlist. No email.</li>" +
     "<li><b>A student didn't register.</b> They come off the list with an email saying the seat went to the next student. Revoke their add authorization in InSite. The tool then offers to invite the next student.</li>" +
     "<li><b>Take a student off the list.</b> For someone who dropped or doesn't need the seat. They get an email saying they're off the waitlist.</li>" +
-    "<li><b>Add students.</b> Sync with the InSite waitlist, or add one student by hand.</li>" +
+    "<li><b>Put students on the waitlist.</b> Sync with the InSite waitlist, or put one student on it by hand.</li>" +
     "<li><b>Look up a student.</b> See where someone is, or fix their name, ID or email.</li></ul></div>" +
     '<div class="card"><h2>Things the tool does by itself</h2><ul class="how">' +
     "<li>When an invited student's time runs out, the start page tells you, and you get an email.</li>" +
@@ -675,10 +675,11 @@ function viewHome() {
   return header("Waitlist Tool", sub) + over + alerts +
     '<h2 class="ask">What happened?</h2><div class="tiles">' +
     tile("flow", "A seat opened", "Invite the next student in line.", ' data-k="seat"', wait.length ? "" : "No one is waiting right now.") +
+    tile("flow", "Invite a student by hand", "Anyone on the waitlist, in any order, or someone who isn't on it.", ' data-k="seat" data-manual="1"', openSecs().length ? "" : "Add a section first.") +
     tile("flow", "A student registered", "They're in the class. Take them off the waitlist.", ' data-k="registered"', inv.length ? "" : "No one is invited right now.") +
     tile("flow", "A student didn't register", "Their time ran out. Give the seat to the next student.", ' data-k="noreg"', inv.length ? "" : "No one is invited right now.") +
     tile("flow", "Take a student off the list", "They dropped, got in another way, or don't need the seat.", ' data-k="off"', wait.length || inv.length ? "" : "No one is on your lists.") +
-    tile("flow", "Add students", "Sync with the InSite waitlist, or add one student by hand.", ' data-k="add"') +
+    tile("flow", "Put students on the waitlist", "Sync with the InSite waitlist, or put one student on it by hand.", ' data-k="add"') +
     tile("flow", "Look up a student", "See where someone is in line, or fix their name, ID or email.", ' data-k="find"') +
     "</div>" +
     '<button class="btn wide" data-act="go" data-v="main" style="margin:.2rem 0 1.4rem">See everyone on my waitlists</button>' +
@@ -720,7 +721,18 @@ function viewFlowInner() {
   var F = ST.flow, out = backBar();
   var r = F.key ? findReq(F.key) : null;
   if (F.kind === "seat") {
-    out += header("A seat opened", "Invite the next student in line.");
+    out += F.manual ? header("Invite a student by hand", "Anyone on the waitlist, in any order, or someone who isn't on it.") : header("A seat opened", "Invite the next student in line.");
+    if (F.pendingId && F.sec) {
+      var pr = ST.d.reqs.filter(function (r) { return r.sec === F.sec && r.id === F.pendingId && r.status === "Waiting"; })[0];
+      if (pr) { F.key = pr.key; F.pendingId = null; F.step = "who"; }
+    }
+    if (F.manual && !F.sec) {
+      var ms = openSecs();
+      if (ms.length === 1) F.sec = ms[0].sec;
+      else return out + '<h2 class="ask">Which section?</h2><div class="tiles">' + ms.map(function (s) {
+        return tile("fpick", esc(s.sec) + " · " + esc(s.course), plural(waitingFor(s.sec).length, "student") + " waiting", ' data-sec="' + esc(s.sec) + '" data-step="choose"');
+      }).join("") + "</div>";
+    }
     if (F.step === "done") return out + doneHtml("Invited " + esc(F.name), ["They get an email within about 5 minutes saying they have " + ST.d.hours + " hours to register.",
       "When they register, come back and choose <b>A student registered</b>. If they don't, the tool emails you when their time runs out."],
       undoBtn() + (waitingFor(F.sec).length ? '<button class="btn pri" data-act="fpick" data-sec="' + esc(F.sec) + '" data-step="who">Another seat opened in ' + esc(F.sec) + "</button>" : ""));
@@ -735,7 +747,7 @@ function viewFlowInner() {
       }).join("") + "</div>";
     }
     var s0 = ST.d.secs.filter(function (x) { return x.sec === F.sec; })[0];
-    if (s0 && s0.pair && !F.picked && !(F.key && findReq(F.key) && findReq(F.key).status === "Waiting")) {
+    if (s0 && s0.pair && !F.picked && !F.manual && F.step !== "choose" && !(F.key && findReq(F.key) && findReq(F.key).status === "Waiting")) {
       var pa = waitingFor(s0.sec)[0], pb = waitingFor(s0.pair)[0];
       if (pa && pb) {
         var desc = function (r) { var so = ST.d.secs.filter(function (x) { return x.sec === r.sec; })[0] || {}; return "Next in " + esc(r.sec) + (so.details ? " · " + esc(so.details) : "") + " · waiting since " + (r.requested ? fmtDay(r.requested) : "setup"); };
@@ -746,11 +758,15 @@ function viewFlowInner() {
     }
     if (F.step === "choose") {
       var sc = ST.d.secs.filter(function (x) { return x.sec === F.sec; })[0] || {};
-      return out + '<h2 class="ask">Who gets this seat?</h2><p class="muted">Pick any student waiting in ' + esc(F.sec) + (sc.pair ? " or " + esc(sc.pair) : "") + '. They\'re listed in line order.</p>' +
-        studentTiles(waitingFor(F.sec).concat(sc.pair ? waitingFor(sc.pair) : []), "who") +
-        '<p style="margin:.8rem 0 0"><button class="linkish" data-act="fpick" data-sec="' + esc(F.sec) + '" data-step="who">Back to the next in line</button></p>';
+      var wl = waitingFor(F.sec).concat(sc.pair ? waitingFor(sc.pair) : []);
+      var notOn = ST.form && ST.form.kind === "manual" && ST.form.sec === F.sec ?
+        '<div class="card hot" style="margin-top:1rem">' + manualForm(F.sec) + '<button class="btn sm" data-act="cancelform" style="margin-top:.5rem">Cancel</button></div>' :
+        '<button class="btn wide" data-act="manualpick" data-sec="' + esc(F.sec) + '" style="margin-top:1rem">Someone who isn\'t on the waitlist</button>';
+      return out + '<h2 class="ask">Who are you inviting?</h2>' + (wl.length ? '<p class="muted">Everyone waiting in ' + esc(F.sec) + (sc.pair ? " or " + esc(sc.pair) : "") + ", in line order.</p>" + studentTiles(wl, "who") : '<p class="muted">No one is waiting in ' + esc(F.sec) + ".</p>") + notOn +
+        (F.manual ? "" : '<p style="margin:.8rem 0 0"><button class="linkish" data-act="fpick" data-sec="' + esc(F.sec) + '" data-step="who">Back to the next in line</button></p>');
     }
     var fk = F.key ? findReq(F.key) : null, manual = !!(fk && fk.status === "Waiting");
+    if (F.manual && !manual) { F.step = "choose"; return viewFlowInner(); }
     var n = manual ? fk : waitingFor(F.sec)[0];
     if (!n) return out + '<div class="card"><p>No one is waiting in ' + esc(F.sec) + ' right now.</p><button class="btn" data-act="home">Back to start</button></div>';
     var k = "inv:" + n.key;
@@ -792,13 +808,13 @@ function viewFlowInner() {
       '<p style="margin:.8rem 0 0"><button class="linkish" data-act="flow" data-k="off">Pick a different student</button></p></div>';
   }
   if (F.kind === "add") {
-    out += header("Add students", "They go at the end of the section's line and get an email with their place.");
+    out += header("Put students on the waitlist", "They go at the end of the section's line and get an email with their place.");
     if (F.step === "done") return out + doneHtml(esc(F.msg), ["Each new student gets an email with their place in line within about 5 minutes."],
-      '<button class="btn pri" data-act="fpick" data-sec="' + esc(F.sec) + '" data-step="how">Add more to ' + esc(F.sec) + "</button>");
+      '<button class="btn pri" data-act="fpick" data-sec="' + esc(F.sec) + '" data-step="how">Put more students on the ' + esc(F.sec) + " waitlist</button>");
     if (!F.sec) return out + pickSection("Which section?", "", function (sec) { return plural(waitingFor(sec).length, "student") + " waiting now"; }, "how");
-    if (F.step === "how") return out + '<h2 class="ask">How do you want to add them?</h2><div class="tiles">' +
+    if (F.step === "how") return out + '<h2 class="ask">How do you want to put them on the waitlist?</h2><div class="tiles">' +
       tile("fpick", "Paste from the InSite waitlist", "Copy the waitlist from InSite and paste it. Students already on your list are skipped.", ' data-sec="' + esc(F.sec) + '" data-step="paste"') +
-      tile("fpick", "Add one student by hand", "Type their name, ID and email.", ' data-sec="' + esc(F.sec) + '" data-step="hand"') + "</div>";
+      tile("fpick", "Put one student on it by hand", "Type their name, ID and email.", ' data-sec="' + esc(F.sec) + '" data-step="hand"') + "</div>";
     if (F.step === "paste") { if (!ST.paste[F.sec]) ST.paste[F.sec] = { text: "", rows: null, manual: false }; return out + '<div class="card hot"><h3>' + esc(F.sec) + ": paste the InSite waitlist</h3>" + pasteCard(F.sec) + "</div>"; }
     return out + '<div class="card hot">' + manualForm(F.sec) + "</div>";
   }
@@ -1043,9 +1059,9 @@ var ACTIONS = {
     }
     var rows = all;
     run(call("addStudents", sec, rows).then(function (r) { delete ST.paste[sec];
-      if (ST.view === "flow" && ST.flow && ST.flow.kind === "add") { ST.flow.step = "done"; ST.flow.msg = plural(r.added, "student") + " added to " + sec + (r.skipped ? " (" + r.skipped + " already on the list)" : ""); }
+      if (ST.view === "flow" && ST.flow && ST.flow.kind === "add") { ST.flow.step = "done"; ST.flow.msg = plural(r.added, "student") + " put on the " + sec + " waitlist" + (r.skipped ? " (" + r.skipped + " already on the list)" : ""); }
       return r; }), function (r) {
-      return plural(r.added, "student") + " added to " + sec + "." + (r.skipped ? " " + plural(r.skipped, "student was", "students were") + " already on the list." : "") + (r.added ? " Their emails go out within about 5 minutes." : "");
+      return plural(r.added, "student") + " put on the " + sec + " waitlist." + (r.skipped ? " " + plural(r.skipped, "student was", "students were") + " already on the list." : "") + (r.added ? " Their emails go out within about 5 minutes." : "");
     });
   },
   nolist: function (el) { run(call("setNoWaitlist", noWaitlist().concat([el.dataset.sec]))); },
@@ -1127,9 +1143,10 @@ document.addEventListener("submit", function (e) {
     if (!/^\d{7}$/.test(id)) return bad("The student ID is 7 digits.");
     if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) return bad("Type the student's email.");
     run(call("addStudents", s, [{ name: name, id: id, email: email.toLowerCase() }], "Added by you").then(function (r) { if (ST.paste[s]) ST.paste[s].manual = false; if (ST.form && ST.form.kind === "manual") ST.form = null;
-      if (ST.view === "flow" && ST.flow && ST.flow.kind === "add") { ST.flow.step = "done"; ST.flow.msg = r.added ? name + " added to " + s : name + " was already on the list"; }
+      if (ST.view === "flow" && ST.flow && ST.flow.kind === "seat" && r.added) ST.flow.pendingId = id;
+      if (ST.view === "flow" && ST.flow && ST.flow.kind === "add") { ST.flow.step = "done"; ST.flow.msg = r.added ? name + " is on the " + s + " waitlist" : name + " was already on the list"; }
       return r; }),
-      function (r) { return r.added ? name + " added to " + s + ". Their email goes out within about 5 minutes." : name + " is already on the list for " + s + "."; });
+      function (r) { return r.added ? name + " is on the " + s + " waitlist. Their email goes out within about 5 minutes." : name + " is already on the list for " + s + "."; });
   } else if (kind === "create") {
     var name = v("TeacherName"), link = v("AddFormLink"), hrs0 = v("InviteWindowHours");
     if (!name) return bad("Type your name as students see it.");
@@ -1208,7 +1225,8 @@ ACTIONS.emailreset = function (el) {
   document.getElementById("es-" + el.dataset.i).value = e.subject; document.getElementById("em-" + el.dataset.i).value = e.message;
 };
 ACTIONS.home = function () { ST.view = null; ST.flow = null; ST.open = null; ST.more = null; ST.form = null; ST.q = ""; render(); window.scrollTo(0, 0); };
-ACTIONS.flow = function (el) { if (el.getAttribute("aria-disabled") === "true") return; startFlow(el.dataset.k, el.dataset.key); };
+ACTIONS.flow = function (el) { if (el.getAttribute("aria-disabled") === "true") return; startFlow(el.dataset.k, el.dataset.key); if (el.dataset.manual) { ST.flow.manual = true; render(); } };
+ACTIONS.manualpick = function (el) { ST.form = { kind: "manual", sec: el.dataset.sec }; render(); };
 ACTIONS.fpick = function (el) {
   if (el.getAttribute("aria-disabled") === "true") return;
   if (el.dataset.k2) ST.flow.kind = el.dataset.k2;
