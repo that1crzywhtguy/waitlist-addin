@@ -1142,6 +1142,11 @@ document.addEventListener("submit", function (e) {
     if (!name) return bad("Type the student's name.");
     if (!/^\d{7}$/.test(id)) return bad("The student ID is 7 digits.");
     if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) return bad("Type the student's email.");
+    if (ST.view === "flow" && ST.flow && ST.flow.kind === "seat") {
+      var same = ST.d.reqs.filter(function (r) { return r.sec === s && r.id === id && (r.status === "Waiting" || r.status === "Invited"); })[0];
+      if (same && same.status === "Invited") return bad(same.name + " (ID " + id + ") is already invited.");
+      if (same) { ST.form = null; ST.flow.key = same.key; ST.flow.step = "who"; render(); window.scrollTo(0, 0); toast(same.name + " is already on the waitlist, #" + (same.pos || "") + " in line.", false); return; }
+    }
     run(call("addStudents", s, [{ name: name, id: id, email: email.toLowerCase() }], "Added by you").then(function (r) { if (ST.paste[s]) ST.paste[s].manual = false; if (ST.form && ST.form.kind === "manual") ST.form = null;
       if (ST.view === "flow" && ST.flow && ST.flow.kind === "seat" && r.added) ST.flow.pendingId = id;
       if (ST.view === "flow" && ST.flow && ST.flow.kind === "add") { ST.flow.step = "done"; ST.flow.msg = r.added ? name + " is on the " + s + " waitlist" : name + " was already on the list"; }
