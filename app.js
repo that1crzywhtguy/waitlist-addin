@@ -518,7 +518,7 @@ function stepForm() {
       "Rename it: click the big title below the picture. The name turns blue. Type your own, like <i>Add Request: Prof. Lee</i>, then press <b>Tab</b>.",
       "Click <b>Copy the class list</b>." + copyBtn,
       "In the form, click the <b>Which class?</b> question. Delete the placeholder choice (the trash can next to it). Click in the empty choice and paste (Ctrl+V). Forms makes one choice per line.",
-      "Don't change the other questions. Click <b>Collect responses</b>, then <b>Copy link</b>, and paste it here:" +
+      "Don't change the other questions. At the top of your form, click the dark <b>Collect responses</b> button (next to <b>Preview</b>). Then click <b>Copy link</b>, and paste it here:" +
         '<form data-form="formlink" class="row" style="margin-top:.5rem;align-items:flex-start"><input type="text" name="link" placeholder="https://forms.cloud.microsoft/..." style="flex:1;min-width:14rem"><button class="btn pri sm" type="submit">Save the link</button><p class="err" data-err style="width:100%"></p></form>'
     ]) + "</div>";
   var ok = have && (done || !have);
