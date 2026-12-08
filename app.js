@@ -553,8 +553,8 @@ function stepForm() {
   var link = str(ST.d.set.AddFormLink), have = formOk(link), done = ST.d.formListDone;
   var copyBtn = '<div class="formbox">' + copyListBtn() + "</div>";
   var body = have && done ?
-    '<div class="card"><h2>Your form is ready</h2><p>Your form link is saved, and your form lists this term\'s classes. Students who fill it out get in line.</p>' +
-    '<div class="row"><a class="btn sm" href="' + esc(formEditLink(link)) + '" target="_blank" rel="noopener">Open my form in Forms ↗</a></div>' +
+    '<div class="card"><h2>Your form is ready</h2><p>Your form link is saved, and your form lists this term\'s classes. Students who fill it out get in line. There\'s nothing else to do here.</p>' +
+    '<p class="small">If you want to look at your form, you can open it: <a class="btn sm" href="' + esc(formEditLink(link)) + '" target="_blank" rel="noopener">Open my form in Forms ↗</a></p>' +
     '<p class="small muted">Need to change the link? Go to <b>Your details</b> after setup.</p></div>' :
     have ?
     '<div class="card"><h2>Update your form\'s class list</h2><p class="muted small">Students pick their class from a list on your form. Put this term\'s sections in it.</p>' +
