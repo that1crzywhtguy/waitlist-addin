@@ -84,7 +84,7 @@ function readRaw() {
   });
 }
 function fileUrl() { try { return decodeURIComponent(Office.context.document.url || ""); } catch (e) { return Office.context.document.url || ""; } }
-function locationOk(u) { return /\/Waitlist Tracker\/Waitlist Tracker\.xlsx$/i.test(String(u || "").split("?")[0]); }
+function locationOk(u) { var p = String(u || "").split("?")[0]; try { p = decodeURIComponent(p); } catch (e) {} p = p.replace(/\+/g, " ").replace(/\\/g, "/"); return !p || /\/Waitlist Tracker\/Waitlist Tracker\.xlsx$/i.test(p); }
 var SETTINGS_ROWS = [
   ["TeacherName", "", "Your name as students see it. Used when Signature is blank."],
   ["TeacherEmail", "", "Where your alerts go. Leave blank to use your school email."],
@@ -804,7 +804,7 @@ function viewCreate() {
   var loc = ok ? '<div class="banner ok">This file is <b>Waitlist Tracker.xlsx</b> in your <b>Waitlist Tracker</b> folder. That\'s exactly right.</div>' :
     '<div class="banner"><b>This file isn\'t in the right place yet.</b> The tool only works from a file named <b>Waitlist Tracker</b> inside a OneDrive folder named <b>Waitlist Tracker</b>.' +
     (name ? '<br>This file: <b>' + esc(name) + "</b>" : "") +
-    '<ol class="how" style="margin-top:.5rem"><li>Close this file.</li><li>In OneDrive, open <b>My files</b>. Make a folder named <b>Waitlist Tracker</b> (if you haven\'t).</li><li>In that folder, click <b>+ Create or upload</b>, then <b>Excel workbook</b>.</li><li>At the top left, click the name <b>Book</b> and change it to <b>Waitlist Tracker</b>.</li><li>Open the Waitlist Tool in that new file (Home tab, <b>Waitlist Tool</b>).</li></ol></div>';
+    '<ol class="how" style="margin-top:.5rem"><li>Close this file.</li><li>In OneDrive, open <b>My files</b>. Make a folder named <b>Waitlist Tracker</b> (if you haven\'t).</li><li>In that folder, click the blue <b>+</b> button, then <b>Excel workbook</b>.</li><li>At the top left, click the name <b>Book</b> and change it to <b>Waitlist Tracker</b>.</li><li>Open the Waitlist Tool in that new file: on the <b>Home</b> tab, click the <b>•••</b> at the far right, then <b>Waitlist Tool</b> at the bottom.</li></ol></div>';
   if (m.partial) return header("This file looks half set up") + '<div class="card"><p>Some of the tracker\'s tabs are here and some are missing. To avoid mixing things up, the tool won\'t change this file.</p><p class="muted small">Start over with a new blank file named Waitlist Tracker, in the Waitlist Tracker folder.</p></div>';
   function f(id, label, val, hint, type) {
     return '<div class="field"><label for="c-' + id + '">' + label + "</label>" + (type === "area" ? '<textarea id="c-' + id + '" name="' + id + '" placeholder="' + esc(hint || "") + '">' + esc(val) + "</textarea>" :
@@ -818,8 +818,7 @@ function viewCreate() {
     '<span class="hint" style="margin:-.4rem 0 .7rem">Plain text. It ends every email students get.</span>' +
     f("InviteWindowHours", "Hours an invited student has to register", "24", "Most teachers use 24.", "number") +
     f("FinalNote", "Note for students who don't get a seat", FINAL_NOTE, "Added to the last email those students get.") +
-    (ok ? "" : '<label class="check"><input type="checkbox" name="anyway"> Set it up in this file anyway</label>') +
-    '<p class="err" data-err></p><button class="btn pri wide" type="submit">Set up my tracker</button>' +
+        '<p class="err" data-err></p><button class="btn pri wide" type="submit">Set up my tracker</button>' +
     '<p class="small muted" style="margin-top:.5rem">This adds the tool\'s hidden storage tabs to this file. You never need to open them.</p></form></div>';
 }
 function createTracker(d) {
@@ -1087,7 +1086,7 @@ document.addEventListener("submit", function (e) {
     if (!name) return bad("Type your name as students see it.");
 
     if (!/^\d+$/.test(hrs0) || +hrs0 < 1) return bad("Hours must be a whole number, like 24.");
-    if (!locationOk(ST.missing.url) && !(f.elements.anyway && f.elements.anyway.checked)) return bad("This file isn't Waitlist Tracker.xlsx in the Waitlist Tracker folder. Follow the steps in the box above, or check Set it up in this file anyway.");
+    if (!locationOk(ST.missing.url)) return bad("This file isn't Waitlist Tracker.xlsx in the Waitlist Tracker folder. Follow the steps in the box above.");
     run(call("createTracker", { TeacherName: name, AddFormLink: "", InviteWindowHours: +hrs0, Signature: f.elements.Signature.value, FinalNote: v("FinalNote") })
       .then(function () { ST.view = null; ST.step = 1; }), "Your tracker is set up.");
   } else if (kind === "emails") {
