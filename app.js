@@ -917,7 +917,7 @@ var THEMES = [
 function viewTheme() {
   var cur = ST.d.theme || "";
   var first = !cur;
-  return header(first ? "Pick a look" : "Theme", first ? "One quick choice before you start." : "", first ? null : "main") +
+  return header(first ? "Pick a color theme" : "Color theme", first ? "One quick choice before you start." : "", first ? null : "main") +
     '<div class="themes" role="group" aria-label="Theme">' + THEMES.map(function (t) {
       return '<button class="themecard" aria-pressed="' + (cur === t.id) + '" data-act="settheme" data-t="' + t.id + '"><span class="sw">' +
         t.sw.map(function (c) { return '<span style="background:' + c + '"></span>'; }).join("") + '</span><span class="nm">' + t.name + '</span><span class="ds">' + t.ds + "</span></button>";
