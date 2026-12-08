@@ -576,7 +576,7 @@ function stepWaitlists() {
   }).join("");
   var ready = ST.d.secs.every(function (s) { return waitlistDone(s.sec); });
   return '<p class="muted small" style="margin-bottom:.8rem">One section at a time. Everyone gets in line in the order they reach you: InSite students when you paste them here, form students when they submit. Sync again any time InSite changes.</p>' + cards +
-    '<div class="row" style="justify-content:space-between"><button class="btn" data-act="step" data-n="2">Back</button><button class="btn pri" data-act="step" data-n="4"' + (ready ? "" : " disabled") + ">Next: start your list</button></div>" +
+    '<div class="row" style="justify-content:space-between"><button class="btn" data-act="step" data-n="2">Back</button><button class="btn pri" data-act="step" data-n="4"' + (ready ? "" : " disabled") + ">Next: start the waitlist</button></div>" +
     (ready ? "" : '<p class="small muted" style="margin-top:.5rem">Next turns on when every section has its InSite waitlist, or is marked as having no one waiting.</p>');
 }
 function stepStart() {
@@ -584,10 +584,10 @@ function stepStart() {
     return '<li><div class="grow"><div class="who">' + esc(s.sec) + ' <span class="muted small">' + esc(s.course) + '</span></div><div class="facts">' + plural(waitingFor(s.sec).length, "student") + " waiting · last day to add " + (s.last ? fmtDay(s.last) : "not set") + "</div></div></li>";
   }).join("");
   var noLast = ST.d.secs.filter(function (s) { return !s.last; }).length;
-  return '<div class="card"><h2>Ready to start your list</h2><ul class="list">' + lines + "</ul>" +
+  return '<div class="card"><h2>Ready to start the waitlist</h2><ul class="list">' + lines + "</ul>" +
     (noLast ? '<p class="err">' + plural(noLast, "section") + " has no last day to add. Without one, the section never closes. Go back to step 1 to set it.</p>" : "") +
-    '<p class="small muted">Start now, even weeks before the term. After you start, this window shows each section\'s line, and when a seat opens it tells you who\'s next. Students on your list get their place in line by email once your email flows are on.</p>' +
-    '<div class="row" style="justify-content:space-between"><button class="btn" data-act="step" data-n="3">Back</button><button class="btn pri" data-act="start"' + tip("Switches this window from setup to your list. No emails go out when you click this.") + '>Start my list</button></div></div>';
+    '<p class="small muted">After you start, this window shows each section\'s line and tells you who\'s next when a seat opens. Students get their place in line by email once your email flows are on.</p>' +
+    '<div class="row" style="justify-content:space-between"><button class="btn" data-act="step" data-n="3">Back</button><button class="btn pri" data-act="start"' + tip("Ends setup. No emails go out when you click this.") + '>Start the waitlist</button></div></div>';
 }
 
 /* ----- main ----- */
@@ -1115,7 +1115,7 @@ var ACTIONS = {
   undolist: function (el) { run(call("setNoWaitlist", noWaitlist().filter(function (x) { return x !== el.dataset.sec; }))); },
   start: function () {
     run(call("setTermStarted", fmtDay(new Date()))
-      .then(function () { ST.step = null; ST.view = null; }), "Your list is running. When something happens, pick it on this page.");
+      .then(function () { ST.step = null; ST.view = null; }), "The waitlist is running. When something happens, pick it on this page.");
   },
   emails_old: function () {
     call("showSheet", "Emails").then(function () { toast("The Emails tab is open on the left. Change the yellow cells; a blank cell uses the built-in wording. It hides again the next time you open the file."); })
@@ -1254,7 +1254,7 @@ function viewLauncher() {
   if (!ST.d) return header("Waitlist Tool", "This file isn't set up yet") + (ST.winErr ? '<div class="banner">' + esc(ST.winErr) + "</div>" : "") +
     '<div class="card"><p>The tool sets up this file in its own window.</p><button class="btn pri wide" data-act="openwin"' + (DLG ? " disabled" : "") + ">" + (DLG ? "Window is open" : "Open the Waitlist Tool") + "</button></div>" +
     '<p><button class="linkish" data-act="inpanel">Use it here in the panel instead</button></p>';
-  var d = ST.d, sub = d.started ? (addPeriodOver() ? "The add period is over" : "List running since " + esc(d.started)) : "Not set up for this term yet";
+  var d = ST.d, sub = d.started ? (addPeriodOver() ? "The add period is over" : "Running since " + esc(d.started)) : "Not set up for this term yet";
   var lines = d.secs.map(function (s) {
     return '<li><div class="grow"><div class="who">' + esc(s.sec) + ' <span class="muted small">' + esc(s.course) + '</span></div><div class="facts">' + waitingFor(s.sec).length + " waiting · " + invitedFor(s.sec).length + " invited</div></div></li>";
   }).join("");
