@@ -552,13 +552,17 @@ function formEditLink(u) { var m = String(u || "").match(/[?&]id=([^&]+)/); retu
 function stepForm() {
   var link = str(ST.d.set.AddFormLink), have = formOk(link), done = ST.d.formListDone;
   var copyBtn = '<div class="formbox">' + copyListBtn() + "</div>";
-  var body = have ?
+  var body = have && done ?
+    '<div class="card"><h2>Your form is ready</h2><p>Your form link is saved, and your form lists this term\'s classes. Students who fill it out get in line.</p>' +
+    '<div class="row"><a class="btn sm" href="' + esc(formEditLink(link)) + '" target="_blank" rel="noopener">Open my form in Forms ↗</a></div>' +
+    '<p class="small muted">Need to change the link? Go to <b>Your details</b> after setup.</p></div>' :
+    have ?
     '<div class="card"><h2>Update your form\'s class list</h2><p class="muted small">Students pick their class from a list on your form. Put this term\'s sections in it.</p>' +
     stepsHtml([
       "Click <b>Copy the class list</b>." + copyBtn,
       'Open your form. <div><a class="btn sm" href="' + esc(formEditLink(link)) + '" target="_blank" rel="noopener">Open my form in Forms ↗</a></div>',
-      "Click the <b>Which class?</b> question. Delete last term's choices (the trash can next to each one).",
-      "Click in the empty first choice and paste (Ctrl+V). Forms makes one choice per line. It saves by itself.",
+      "Click the <b>Which class?</b> question. Click <b>Add option</b> under its choices. Click in the new empty choice box and paste (Ctrl+V). Forms makes one choice per line. It saves by itself.",
+      "Delete last term's choices: click each one, then the trash can next to it.",
       "Come back here."]) +
     '<label class="check"><input type="checkbox" data-formdone="1"' + (done ? " checked" : "") + "> I pasted this term\'s class list into my form</label></div>" :
     '<div class="card"><h2>Make your Add Request form</h2><p class="muted small">Students use this form to ask for a seat. You make it once; after that, you only update its class list each term.</p>' +
