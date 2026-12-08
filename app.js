@@ -77,6 +77,19 @@ function readRaw() {
         out.url = fileUrl();
         var sIdx = names.indexOf("Sections"), need = ["Details", "Pair", "College"].filter(function (c) { return out.Sections.cols.indexOf(c) < 0; });
         need.forEach(function (c) { tbs[sIdx].columns.add(null, null, c); out.Sections.cols.push(c); out.Sections.rows.forEach(function (r) { r[c] = ""; }); });
+        /* Older trackers: student emails still in an earlier built-in wording get the current wording. Edited emails are left alone. */
+        var eIdx = names.indexOf("Emails");
+        if (eIdx >= 0 && typeof EMAIL_PREVIOUS !== "undefined") {
+          var ec = parts[eIdx].h.values[0], ek = ec.indexOf("Key"), emc = ec.indexOf("Message");
+          if (ek >= 0 && emc >= 0) parts[eIdx].b.values.forEach(function (row, i) {
+            var key = str(row[ek]), old = EMAIL_PREVIOUS[key];
+            if (!old || String(row[emc] == null ? "" : row[emc]).replace(/\r/g, "").trim() !== old.trim()) return;
+            var nw = EMAIL_DEFAULTS.filter(function (e) { return e.key === key; })[0];
+            if (!nw) return;
+            tbs[eIdx].getDataBodyRange().getCell(i, emc).values = [[nw.message]];
+            out.Emails.rows[i].Message = nw.message;
+          });
+        }
         /* Older trackers: add the Held column and the line formula that counts it. */
         var rIdx = names.indexOf("Requests");
         if (out.Requests.cols.indexOf("Held") < 0) {
