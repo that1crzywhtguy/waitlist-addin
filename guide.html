@@ -46,12 +46,15 @@ i{color:var(--muted)}
 <li>The guide opens in a narrow window on the left. This browser window stays open. Every link in the guide opens here, as a normal tab.</li>
 <li>Now move this page to the right half of your screen. On Windows, click an empty spot on this page, then press <b>Windows key + Right arrow</b>. On a Mac, hover over the green button at the top left of this page and choose <b>Tile Window to Right of Screen</b>.</li>
 </ol>
+<p><b>Using the tool on more than one computer?</b> The Waitlist Tool has to be added on every computer you use for your classes, like a home laptop and a campus computer. Do the full setup once. On each other computer, open the guide and follow <b>Add the tool to another computer</b>, at the top of the guide. It takes about 2 minutes.</p>
 <p id="popBlocked" hidden><b>Your browser blocked the window.</b> Look for a "pop-up blocked" message near the address bar, allow pop-ups for this page, then click <b>Open the guide</b> again.</p>
 </div>
 <div id="guideBody" hidden><div class="note" id="winOk"><b>You're set.</b> Read each step here. Every link opens as a tab in your browser window on the right.</div>
+<div class="note"><b>Already set up, and adding the tool to another computer?</b> <a class="mt" href="#another">Go to Add the tool to another computer</a></div>
 
 <section class="how"><h2>How it works</h2>
 <p>Students ask for a seat with your <b>Microsoft Form</b>. The <b>Waitlist Tool</b> runs inside a tracker file in your OneDrive: it sets up each term, shows who's next when a seat opens, and keeps everything in order. Two <b>Power Automate flows</b> send the emails to your students. After setup, you only ever open the Waitlist Tool.</p>
+<p><b>The Waitlist Tool has to be added on every computer you use for your classes.</b> Set everything up once with the steps below. On each other computer, follow <a href="#another">Add the tool to another computer</a>. It takes about 2 minutes.</p>
 </section>
 
 <section class="step" data-step="2"><div class="step-head"><input type="checkbox" aria-label="Step 2 done"><h2><span class="num">1.</span> Make your tracker file</h2></div>
@@ -71,10 +74,11 @@ i{color:var(--muted)}
 
 <section class="step" data-step="3"><div class="step-head"><input type="checkbox" aria-label="Step 3 done"><h2><span class="num">2.</span> Add the Waitlist Tool and set up</h2></div>
 <ol>
-<li><button type="button" id="dlAddin" class="mt">Download the Waitlist Tool file</button> It saves as <code>Waitlist Tool.xml</code>.</li>
+<li><button type="button" class="mt" data-dladdin>Download the Waitlist Tool file</button> It saves to your <b>Downloads</b> folder as <code>Waitlist Tool.xml</code>.</li>
+<li>Save a copy in OneDrive, so it's there on any computer. In the OneDrive tab on the right, open your <b>Waitlist Tracker</b> folder. Click the blue <b>+</b> and choose to upload files. Pick <code>Waitlist Tool.xml</code> from your <b>Downloads</b> folder.</li>
 <li>In your <b>Waitlist Tracker</b> spreadsheet on the right, click the search bar at the very top. It says <b>Search for tools, help, and more</b>.</li>
 <li>Type <code class="cp">add-ins</code>. In the list that drops down, point your mouse at <b>Add-ins</b> (the one with the four-square icon). No need to click.</li>
-<li>A panel opens on the left. Near its bottom, click <b>Advanced…</b>.</li>
+<li>A panel opens on the left. Near its bottom, click <b>Advanced…</b></li>
 <li>Click <b>Upload My Add-in</b> at the top right, then <b>Browse…</b>. Open your <b>Downloads</b> folder, pick <code>Waitlist Tool.xml</code>, and click <b>Upload</b>.</li>
 <li>A box says <b>Waitlist Tool loaded successfully</b>. Close it with the X.</li>
 <li>Make sure <b>Home</b> is selected in the row of words at the top. In the row of buttons below it, click the <b>•••</b> (three dots) at the far right. A long list opens. At the very bottom, under <b>Waitlist</b>, click <b>Waitlist Tool</b>.</li>
@@ -84,7 +88,7 @@ i{color:var(--muted)}
 </ol>
 <p>From now on, the Waitlist Tool opens by itself every time you open your <b>Waitlist Tracker</b> spreadsheet.</p>
 <p><b>Bookmark your Waitlist Tracker spreadsheet</b> so you can get back to it in one click: with the spreadsheet open, press <b>Ctrl+D</b> (on a Mac, <b>Cmd+D</b>), then click <b>Done</b> or <b>Save</b>.</p>
-<div class="note">Your students and sections are saved in the spreadsheet. The Waitlist Tool itself is saved in this web browser (for example, Chrome or Firefox), not in the spreadsheet. If you open your tracker in a different browser, or clear your browser's cookies and site data, the tool won't show up. Your data is still there. To get the tool back, do steps 2.1 to 2.7 again in that browser.</div>
+<div class="note">Your students and sections are saved in the spreadsheet. The Waitlist Tool itself is saved in this web browser (for example, Chrome or Firefox), not in the spreadsheet. If you open your tracker in a different browser, or clear your browser's cookies and site data, the tool won't show up. Your data is still there. To get the tool back, follow <a href="#another">Add the tool to another computer</a>.</div>
 </section>
 
 <section class="step" data-step="4"><div class="step-head"><input type="checkbox" aria-label="Step 4 done"><h2><span class="num">3.</span> Install the email flows</h2></div>
@@ -128,7 +132,22 @@ i{color:var(--muted)}
 <li>Each new term: in the tool, choose <b>Start a new term</b>.</li>
 <li>If something goes wrong, you get an email titled <b>Waitlist tool problem</b> with what failed and what to do.</li>
 <li>Don't rename or move the tracker.</li>
-<li>No <b>Waitlist Tool</b> at the bottom of the <b>•••</b> list on <b>Home</b>? Do steps 2.1 to 2.7 again in this browser.</li></ul>
+<li>No <b>Waitlist Tool</b> at the bottom of the <b>•••</b> list on <b>Home</b>? Follow <a href="#another">Add the tool to another computer</a> in this browser.</li></ul>
+</section>
+
+<section class="step" id="another"><h2>Add the tool to another computer</h2>
+<p><b>Do this once on every computer you use for your classes.</b> Also do it if you switch browsers, or if you clear your browser's cookies and site data. It takes about 2 minutes. Your students and sections are already in your spreadsheet, so there's no setup to redo.</p>
+<ol>
+<li>Open your <b>Waitlist Tracker</b> spreadsheet: click <a href="https://www.office.com/launch/onedrive" target="_blank" rel="noopener">OneDrive</a>, then <b>My files</b>, then your <b>Waitlist Tracker</b> folder, then the <b>Waitlist Tracker</b> spreadsheet.</li>
+<li>Get the tool file: <button type="button" class="mt" data-dladdin>Download the Waitlist Tool file</button> It saves to your <b>Downloads</b> folder. (Or download <code>Waitlist Tool.xml</code> from your <b>Waitlist Tracker</b> folder in OneDrive.)</li>
+<li>In the spreadsheet, click the search bar at the very top. It says <b>Search for tools, help, and more</b>.</li>
+<li>Type <code class="cp">add-ins</code>. In the list that drops down, point your mouse at <b>Add-ins</b> (the one with the four-square icon). No need to click.</li>
+<li>A panel opens on the left. Near its bottom, click <b>Advanced…</b></li>
+<li>Click <b>Upload My Add-in</b> at the top right, then <b>Browse…</b>. Open your <b>Downloads</b> folder, pick <code>Waitlist Tool.xml</code>, and click <b>Upload</b>.</li>
+<li>A box says <b>Waitlist Tool loaded successfully</b>. Close it with the X.</li>
+<li>On the <b>Home</b> tab, click the <b>•••</b> (three dots) at the far right of the row of buttons. At the very bottom, click <b>Waitlist Tool</b>. Your list opens, ready to use.</li>
+<li>Bookmark the spreadsheet on this computer too: press <b>Ctrl+D</b> (on a Mac, <b>Cmd+D</b>).</li>
+</ol>
 </section></div></main><script>
 (function(){ let t=""; try{ t=localStorage.getItem("wl2_theme")||""; }catch(e){}
   function set(v){ if(v) document.documentElement.setAttribute("data-theme",v); else document.documentElement.removeAttribute("data-theme");
@@ -148,10 +167,10 @@ document.querySelectorAll(".step[data-step]").forEach(s => {
   if (store.get(k) === "1") { cb.checked = true; s.classList.add("done"); }
   cb.addEventListener("change", () => { s.classList.toggle("done", cb.checked); store.set(k, cb.checked ? "1" : "0"); });
 });
-document.getElementById("dlAddin").addEventListener("click", () => {
+document.querySelectorAll("[data-dladdin]").forEach(btn => btn.addEventListener("click", () => {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([MANIFEST], {type: "text/xml"})); a.download = "Waitlist Tool.xml";
   document.body.appendChild(a); a.click(); a.remove();
-});
+}));
 document.querySelectorAll("code.cp").forEach(c => {
   const b = document.createElement("button"); b.type = "button"; b.className = "cpb"; b.textContent = "Copy"; b.setAttribute("aria-label", "Copy " + c.textContent);
   b.onclick = async () => { try { await navigator.clipboard.writeText(c.textContent); } catch(e) { const t = document.createElement("textarea"); t.value = c.textContent; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
