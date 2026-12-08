@@ -146,6 +146,28 @@ function updateRequest(key, fields) {
     }).then(function () { return ctx.sync(); });
   });
 }
+/* Sync a section with a fresh InSite paste: add anyone new (at the end of the line, by sync time)
+   and quietly take off waiting InSite students who are no longer on InSite. */
+function syncInsite(sec, list) {
+  return Excel.run(function (ctx) {
+    var t = ctx.workbook.tables.getItem("Requests"), b = t.getDataBodyRange().load("values"), h = t.getHeaderRowRange().load("values");
+    var removed = 0;
+    return ctx.sync().then(function () {
+      var cols = h.values[0], C = function (n) { return colIndex(cols, n); };
+      var ids = list.map(function (x) { return x.id; }), note = "Not on the InSite waitlist at the " + stamp() + " sync.";
+      b.values.forEach(function (r, i) {
+        if (str(r[C("Section")]) !== sec || str(r[C("Source")]) !== "InSite waitlist" || str(r[C("Status")]) !== "Waiting") return;
+        if (ids.indexOf(str(r[C("StudentID")])) >= 0) return;
+        b.getCell(i, C("Status")).values = [["Removed"]]; b.getCell(i, C("SentStatus")).values = [["Removed"]];
+        b.getCell(i, C("SentPosition")).values = [["-"]]; b.getCell(i, C("OnDeck")).values = [["-"]];
+        b.getCell(i, C("Notes")).values = [[(str(r[C("Notes")]) ? str(r[C("Notes")]) + " " : "") + note]];
+        removed++;
+      });
+      return ctx.sync();
+    }).then(function () { return addStudents(sec, list); })
+      .then(function (a) { return { added: a.added, skipped: a.skipped, removed: removed }; });
+  });
+}
 /* Remove placeholder rows (no Section, no Name) when the table has other rows. */
 function dropBlankRows(ctx, tableName, keyCols) {
   var t = ctx.workbook.tables.getItem(tableName), b = t.getDataBodyRange().load("values"), h = t.getHeaderRowRange().load("values");
@@ -158,7 +180,8 @@ function dropBlankRows(ctx, tableName, keyCols) {
     }
   });
 }
-function addStudents(sec, list) {
+function orderNow() { return Math.floor(Date.now() - Date.UTC(2026, 0, 1)); }
+function addStudents(sec, list, source) {
   return Excel.run(function (ctx) {
     var t = ctx.workbook.tables.getItem("Requests"), b = t.getDataBodyRange().load("values"), h = t.getHeaderRowRange().load("values");
     var added = 0, skipped = 0;
@@ -166,15 +189,15 @@ function addStudents(sec, list) {
       var cols = h.values[0];
       var C = function (n) { return colIndex(cols, n); };
       var existing = b.values.filter(function (r) { return str(r[C("Section")]) === sec; });
-      var insite = existing.filter(function (r) { return str(r[C("Source")]) === "InSite waitlist"; }).length;
+      var base = orderNow();
       var ids = existing.map(function (r) { return str(r[C("StudentID")]); });
       var rows = [];
       list.forEach(function (s) {
         if (ids.indexOf(s.id) >= 0) { skipped++; return; }
         var row = cols.map(function () { return ""; });
         row[C("Section")] = sec; row[C("Name")] = s.name; row[C("StudentID")] = s.id; row[C("Email")] = s.email;
-        row[C("Source")] = "InSite waitlist"; row[C("Status")] = "Waiting"; row[C("Position")] = POS_F; row[C("Requested")] = stamp();
-        row[C("Order")] = insite + rows.length + 1; row[C("Key")] = KEY_F; row[C("OnDeck")] = "-";
+        row[C("Source")] = source || "InSite waitlist"; row[C("Status")] = "Waiting"; row[C("Position")] = POS_F; row[C("Requested")] = stamp();
+        row[C("Order")] = base + rows.length; row[C("Key")] = KEY_F; row[C("OnDeck")] = "-";
         rows.push(row); ids.push(s.id);
       });
       added = rows.length;
@@ -267,7 +290,7 @@ function applyTheme(t) {
 function setMulti(v) { docSetting("wl.multi", !!v); return Promise.resolve(); }
 function setFormListDone(v) { docSetting("wl.formListDone", !!v); return Promise.resolve(); }
 function setNoWaitlist(a) { docSetting("wl.noWaitlist", a); return Promise.resolve(); }
-var BACK = { createTracker: function (d) { return createTracker(d); }, saveEmails: function (l) { return saveEmails(l); }, readRaw: readRaw, updateRequest: updateRequest, addStudents: addStudents, addSection: addSection, editSection: editSection,
+var BACK = { createTracker: function (d) { return createTracker(d); }, saveEmails: function (l) { return saveEmails(l); }, readRaw: readRaw, updateRequest: updateRequest, addStudents: addStudents, syncInsite: syncInsite, addSection: addSection, editSection: editSection,
   saveSettings: saveSettings, clearTerm: clearTerm, showSheet: showSheet, setTermStarted: setTermStarted, setNoWaitlist: setNoWaitlist, setTheme: setTheme, setFormListDone: setFormListDone, setMulti: setMulti };
 /* In the big window, every read and write goes through the panel, which owns the tracker. */
 var RPC = { seq: 0, wait: {} };
@@ -470,10 +493,11 @@ function formListCard() {
 }
 function pasteCard(sec) {
   var p = ST.paste[sec] || { text: "", rows: null, manual: false };
-  var rows = p.rows || [];
+  var all = p.rows || [], sy = syncDiff(sec, all), sync = sy.sync;
+  var rows = sync ? sy.fresh : all;
   var missing = rows.filter(function (r) { return !r.email; }).length;
-  var prev = rows.length ? '<div class="preview"><ul class="list">' + rows.map(function (r, i) {
-    return '<li><span class="pos">' + (i + 1) + '</span><div class="grow"><div class="who">' + esc(r.name || "(no name found)") + '</div><div class="facts">ID ' + esc(r.id) + "</div>" +
+  var prev = rows.length ? '<div class="preview"><ul class="list">' + rows.map(function (r, n) { var i = all.indexOf(r);
+    return '<li><span class="pos">' + (n + 1) + '</span><div class="grow"><div class="who">' + esc(r.name || "(no name found)") + '</div><div class="facts">ID ' + esc(r.id) + "</div>" +
       (r.email ? '<div class="facts">' + esc(r.email) + "</div>" :
         '<label class="small" for="em-' + i + '" style="margin-top:.3rem">Email (not found in the paste)</label><input id="em-' + i + '" type="email" data-email="' + i + '" data-sec="' + esc(sec) + '" placeholder="student@insite.4cd.edu">') +
       '</div><button class="btn sm" data-act="droprow" data-sec="' + esc(sec) + '" data-i="' + i + '" aria-label="Leave ' + esc(r.name) + ' out">Leave out</button></li>';
@@ -484,11 +508,26 @@ function pasteCard(sec) {
     "<li>Open the waitlist. Select the whole list and copy it (Ctrl+C).</li><li>Click in the box below and paste (Ctrl+V).</li></ol>" +
     '<label for="paste-' + esc(sec) + '">InSite waitlist for ' + esc(sec) + '</label><textarea id="paste-' + esc(sec) + '" data-paste="' + esc(sec) + '" autofocus placeholder="Paste here">' + esc(p.text) + "</textarea>" +
     (parsedNone ? '<p class="err">No student IDs found in what you pasted. Copy the list again, or add the students one at a time below.</p>' : "") +
-    (rows.length ? '<p><b>' + plural(rows.length, "student") + " found</b>, in InSite order. Check the names, then add them.</p>" : "") + prev +
+    (sync ? syncSummary(sy) : (rows.length ? '<p><b>' + plural(rows.length, "student") + " found</b>, in InSite order. Check the names, then add them.</p>" : "")) + prev +
     (missing ? '<p class="err">' + plural(missing, "student") + " without an email won't get any emails. Type the email in, or leave them out.</p>" : "") +
-    (rows.length ? '<p class="small muted">Each student gets an email with their place in line within about 5 minutes.</p>' : "") +
-    '<div class="row"><button class="btn pri" data-act="addpaste" data-sec="' + esc(sec) + '"' + (rows.length && !missing ? "" : " disabled") + ">Add " + (rows.length ? plural(rows.length, "student") : "students") + '</button><button class="btn" data-act="closepaste" data-sec="' + esc(sec) + '">Cancel</button></div>' +
+    (rows.length ? '<p class="small muted">' + (sync ? "New students go to the end of the line and get an email with their place within about 5 minutes." : "Each student gets an email with their place in line within about 5 minutes.") + "</p>" : "") +
+    '<div class="row"><button class="btn pri" data-act="addpaste" data-sec="' + esc(sec) + '"' + ((sync ? (rows.length || sy.gone.length) : rows.length) && !missing ? "" : " disabled") + ">" + (sync ? "Sync " + esc(sec) : "Add " + (rows.length ? plural(rows.length, "student") : "students")) + '</button><button class="btn" data-act="closepaste" data-sec="' + esc(sec) + '">Cancel</button></div>' +
     (p.manual ? manualForm(sec) : '<button class="linkish" data-act="manual" data-sec="' + esc(sec) + '">Paste not working? Add a student by hand</button>') + "</div>";
+}
+function syncDiff(sec, rows) {
+  var mine = ST.d.reqs.filter(function (r) { return r.sec === sec; });
+  var sync = mine.some(function (r) { return r.source === "InSite waitlist"; });
+  var have = mine.map(function (r) { return r.id; }), ids = rows.map(function (r) { return r.id; });
+  return { sync: sync && rows.length > 0, pasted: rows.length,
+    fresh: rows.filter(function (r) { return have.indexOf(r.id) < 0; }),
+    gone: mine.filter(function (r) { return r.source === "InSite waitlist" && r.status === "Waiting" && ids.indexOf(r.id) < 0; }) };
+}
+function syncSummary(sy) {
+  var g = sy.gone;
+  return '<p><b>' + plural(sy.pasted, "student") + " on InSite now.</b> " + (sy.fresh.length || g.length ? "Here's what changes:" : "Nothing changed since your last sync.") + "</p>" +
+    (sy.fresh.length ? "<p><b>New on InSite: " + sy.fresh.length + ".</b> They go to the end of your line.</p>" : "") +
+    (g.length ? '<p><b>No longer on InSite: ' + g.length + '.</b> They come off your list, with no email (they left the waitlist or got a seat):</p><ul class="how">' +
+      g.map(function (r) { return "<li>" + esc(r.name) + " (ID " + esc(r.id) + ")</li>"; }).join("") + "</ul>" : "");
 }
 function manualForm(sec) {
   return '<form class="stack" data-form="manual" data-sec="' + esc(sec) + '"><h3>Add a student by hand</h3>' +
@@ -531,12 +570,12 @@ function stepWaitlists() {
     var status = n ? '<span class="tag ok">' + plural(n, "student") + " added</span>" : none ? '<span class="tag ok">No one on the InSite waitlist</span>' : '<span class="tag warn">Not added yet</span>';
     return '<div class="card' + (open ? " hot" : "") + '"><div class="row" style="justify-content:space-between"><h3>' + esc(s.sec) + ' <span class="muted small">' + esc(s.course) + "</span></h3>" + status + "</div>" +
       (open ? pasteCard(s.sec) : (n || none ? "" : '<p class="small" style="margin:.5rem 0 0">Is anyone on this section\'s InSite waitlist?</p>') +
-        '<div class="row" style="margin-top:.5rem"><button class="btn' + (n || none ? "" : " pri") + '" data-act="openpaste" data-sec="' + esc(s.sec) + '">' + (n ? "Paste more from InSite" : "Yes: paste the waitlist") + "</button>" +
+        '<div class="row" style="margin-top:.5rem"><button class="btn' + (n || none ? "" : " pri") + '" data-act="openpaste" data-sec="' + esc(s.sec) + '">' + (n ? "Sync with InSite" : "Yes: paste the waitlist") + "</button>" +
         (n || none ? "" : '<button class="btn" data-act="nolist" data-sec="' + esc(s.sec) + '"' + tip("Form requests still come in.") + '>No one is waiting</button>') +
         (none ? '<button class="linkish" data-act="undolist" data-sec="' + esc(s.sec) + '">Undo</button>' : "") + "</div>") + "</div>";
   }).join("");
   var ready = ST.d.secs.every(function (s) { return waitlistDone(s.sec); });
-  return '<p class="muted small" style="margin-bottom:.8rem">One section at a time. The InSite waitlist sets the order: these students come first, then anyone who asks through your form.</p>' + cards +
+  return '<p class="muted small" style="margin-bottom:.8rem">One section at a time. Everyone gets in line in the order they reach you: InSite students when you paste them here, form students when they submit. Sync again any time InSite changes.</p>' + cards +
     '<div class="row" style="justify-content:space-between"><button class="btn" data-act="step" data-n="2">Back</button><button class="btn pri" data-act="step" data-n="4"' + (ready ? "" : " disabled") + ">Next: start the term</button></div>" +
     (ready ? "" : '<p class="small muted" style="margin-top:.5rem">Next turns on when every section has its InSite waitlist, or is marked as having no one waiting.</p>');
 }
@@ -611,7 +650,7 @@ function nextCard(sec, w, s) {
   var n = w[0];
   if (!n) return '<div class="card"><h3>Seat open?</h3><p class="empty">No one is waiting in ' + esc(sec) + ". When a student asks through your form, they show up here within about 5 minutes.</p></div>";
   var k = "inv:" + n.key;
-  return '<div class="card hot"><div class="kicker"' + tip("When a seat opens in InSite, this is who gets it. The line is in InSite order first, then form requests in the order they came in.") + '>When a seat opens</div><h3 style="margin-top:.3rem">Next in line: #' + (n.pos || 1) + "</h3>" +
+  return '<div class="card hot"><div class="kicker"' + tip("When a seat opens in InSite, this is who gets it. Students are in line in the order they reached you, from InSite or your form.") + '>When a seat opens</div><h3 style="margin-top:.3rem">Next in line: #' + (n.pos || 1) + "</h3>" +
     '<div class="who">' + esc(n.name) + '</div><div class="facts">' + esc(n.source === "InSite waitlist" ? "InSite waitlist" : "Asked through your form") + " · " + esc(n.email) + "</div>" + (emailTag(n) ? "<div>" + emailTag(n) + "</div>" : "") +
     '<div class="idbox"><span class="small muted">ID</span><b>' + esc(n.id) + '</b><button class="btn sm" data-act="copy" data-text="' + esc(n.id) + '"' + tip("Copies the student ID, so you can paste it into InSite.") + ">Copy ID</button></div>" +
     '<ol class="how"><li>In <a href="' + INSITE + '" target="_blank" rel="noopener"' + tip("Opens InSite in a new tab.") + '>InSite</a>, open <b>Classes</b>, then <b>Multi-Purpose Roster</b> for ' + esc(sec) + ", and give this ID an add authorization.</li><li>Then come back and click the button.</li></ol>" +
@@ -669,13 +708,13 @@ function viewHelp() {
   var h = ST.d ? ST.d.hours : 24;
   return '<div class="setupwrap">' + backBar() + header("How the Waitlist Tool works", "") +
     '<div class="card"><h2>The idea</h2><p>Open your tracker, and the tool asks <b>What happened?</b> Pick the answer, and the tool walks you through it on one page. Students get the right email by themselves, within about 5 minutes.</p></div>' +
-    '<div class="card"><h2>The line</h2><p>Each section has one line. Students from the InSite waitlist come first, in InSite order. Students who ask through your form come after them, in the order they asked. Every student gets an email with their place in line, and another when they move up.</p></div>' +
+    '<div class="card"><h2>The line</h2><p>Each section has one line. Students get in line in the order they reach you: InSite students when you paste or sync them (in InSite order), form students when they submit. When you sync, anyone who left the InSite waitlist comes off your list quietly. Every student gets an email with their place in line, and another when they move up.</p></div>' +
     '<div class="card"><h2>What happened?</h2><ul class="how">' +
     "<li><b>A seat opened.</b> The tool shows who's next and their student ID. You give that ID an add authorization in InSite, then tell the tool. The student gets an email saying they have " + h + " hours to register.</li>" +
     "<li><b>A student registered.</b> They come off the waitlist. No email.</li>" +
     "<li><b>A student didn't register.</b> They come off the list with an email saying the seat went to the next student. Revoke their add authorization in InSite. The tool then offers to invite the next student.</li>" +
     "<li><b>Take a student off the list.</b> For someone who dropped or doesn't need the seat. They get an email saying they're off the waitlist.</li>" +
-    "<li><b>Add students.</b> Paste more from the InSite waitlist, or add one student by hand.</li>" +
+    "<li><b>Add students.</b> Sync with the InSite waitlist, or add one student by hand.</li>" +
     "<li><b>Look up a student.</b> See where someone is, or fix their name, ID or email.</li></ul></div>" +
     '<div class="card"><h2>Things the tool does by itself</h2><ul class="how">' +
     "<li>When an invited student's time runs out, the start page tells you, and you get an email.</li>" +
@@ -710,7 +749,7 @@ function viewHome() {
     tile("flow", "A student registered", "They're in the class. Take them off the waitlist.", ' data-k="registered"', inv.length ? "" : "No one is invited right now.") +
     tile("flow", "A student didn't register", "Their time ran out. Give the seat to the next student.", ' data-k="noreg"', inv.length ? "" : "No one is invited right now.") +
     tile("flow", "Take a student off the list", "They dropped, got in another way, or don't need the seat.", ' data-k="off"', wait.length || inv.length ? "" : "No one is on your lists.") +
-    tile("flow", "Add students", "Paste more from the InSite waitlist, or add one student by hand.", ' data-k="add"') +
+    tile("flow", "Add students", "Sync with the InSite waitlist, or add one student by hand.", ' data-k="add"') +
     tile("flow", "Look up a student", "See where someone is in line, or fix their name, ID or email.", ' data-k="find"') +
     "</div>" +
     '<button class="btn wide" data-act="go" data-v="main" style="margin:.2rem 0 1.4rem">See everyone on my waitlists</button>' +
@@ -1056,7 +1095,16 @@ var ACTIONS = {
   manual: function (el) { ST.paste[el.dataset.sec].manual = true; render(); },
   droprow: function (el) { var p = ST.paste[el.dataset.sec]; p.rows.splice(+el.dataset.i, 1); render(); },
   addpaste: function (el) {
-    var sec = el.dataset.sec, rows = ST.paste[sec].rows;
+    var sec = el.dataset.sec, all = ST.paste[sec].rows, sy = syncDiff(sec, all);
+    if (sy.sync) {
+      var typed = {}; sy.fresh.forEach(function (r) { typed[r.id] = r; });
+      return run(call("syncInsite", sec, all.map(function (r) { return typed[r.id] || r; })).then(function (r) { delete ST.paste[sec];
+        if (ST.view === "flow" && ST.flow && ST.flow.kind === "add") { ST.flow.step = "done"; ST.flow.msg = sec + " synced"; }
+        return r; }), function (r) {
+        return sec + " synced: " + plural(r.added, "student") + " added, " + plural(r.removed, "student") + " taken off." + (r.added ? " New students' emails go out within about 5 minutes." : "");
+      });
+    }
+    var rows = all;
     run(call("addStudents", sec, rows).then(function (r) { delete ST.paste[sec];
       if (ST.view === "flow" && ST.flow && ST.flow.kind === "add") { ST.flow.step = "done"; ST.flow.msg = plural(r.added, "student") + " added to " + sec + (r.skipped ? " (" + r.skipped + " already on the list)" : ""); }
       return r; }), function (r) {
@@ -1141,7 +1189,7 @@ document.addEventListener("submit", function (e) {
     if (!name) return bad("Type the student's name.");
     if (!/^\d{7}$/.test(id)) return bad("The student ID is 7 digits.");
     if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) return bad("Type the student's email.");
-    run(call("addStudents", s, [{ name: name, id: id, email: email.toLowerCase() }]).then(function (r) { if (ST.paste[s]) ST.paste[s].manual = false; if (ST.form && ST.form.kind === "manual") ST.form = null;
+    run(call("addStudents", s, [{ name: name, id: id, email: email.toLowerCase() }], "Added by you").then(function (r) { if (ST.paste[s]) ST.paste[s].manual = false; if (ST.form && ST.form.kind === "manual") ST.form = null;
       if (ST.view === "flow" && ST.flow && ST.flow.kind === "add") { ST.flow.step = "done"; ST.flow.msg = r.added ? name + " added to " + s : name + " was already on the list"; }
       return r; }),
       function (r) { return r.added ? name + " added to " + s + ". Their email goes out within about 5 minutes." : name + " is already on the list for " + s + "."; });
