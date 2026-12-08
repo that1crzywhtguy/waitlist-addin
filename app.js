@@ -722,7 +722,7 @@ function viewHelp() {
     "<li>When a section's last day to add passes, everyone still waiting gets your final email, and the section closes.</li></ul></div>" +
     '<div class="card"><h2>Sections that share seats</h2><p>Mirrored credit and noncredit sections (common in ESL) each keep their own waitlist but share seats. When a seat opens, the tool shows the next student on each list, and you pick who gets it. Set this up in <b>Your sections</b>.</p></div>' +
     '<div class="card"><h2>Undo</h2><p>After you change a student, the Done page has an <b>Undo</b> button. Use it before the email goes out, and the student never gets it.</p></div>' +
-    '<div class="card"><h2>Settings and new term</h2><ul class="how"><li><b>Your details</b>: name, signature, form link, invite hours, the note for students who don\'t get a seat.</li><li><b>Student emails</b>: what each email says.</li><li><b>QR code</b>: a QR code for your form. Show it on the board in class, or print it.</li><li><b>Your sections</b>: add a section, change a last day to add, link sections that share seats, and copy your form\'s class list.</li><li><b>Start a new term</b>: clears last term so you can set up the next one.</li></ul></div></div>';
+    '<div class="card"><h2>Settings and new term</h2><ul class="how"><li><b>Your details</b>: name, signature, form link, invite hours, the note for students who don\'t get a seat.</li><li><b>Student emails</b>: what each email says.</li><li><b>QR code</b>: a QR code for your form. Project it on the classroom screen, or print it.</li><li><b>Your sections</b>: add a section, change a last day to add, link sections that share seats, and copy your form\'s class list.</li><li><b>Start a new term</b>: clears last term so you can set up the next one.</li></ul></div></div>';
 }
 /* ----- start page: "What happened?" ----- */
 function tile(act, title, desc, attrs, disabledWhy) {
@@ -756,7 +756,7 @@ function viewHome() {
     '<h2 class="ask small-ask">Settings and new term</h2><div class="tiles small">' +
     tile("go", "Your details", "Name, signature, form link, invite hours.", ' data-v="settings"') +
     tile("go", "Student emails", "Change what each email says.", ' data-v="emails"') +
-    tile("go", "QR code", "A QR code for your form. Show it on the board in class, or print it.", ' data-v="sign"') +
+    tile("go", "QR code", "A QR code for your form. Project it on the classroom screen, or print it.", ' data-v="sign"') +
     tile("flow", "Your sections", "Add a section, or change a last day to add.", ' data-k="sections"') +
     tile("go", "Theme", "Ember or DVC, light or dark.", ' data-v="theme"') +
     tile("go", "Start a new term", "Clear last term's sections and students.", ' data-v="clear"') +
@@ -994,7 +994,7 @@ function viewSign() {
   var u = str(ST.d.set.AddFormLink), name = str(ST.d.set.TeacherName);
   if (!formOk(u)) return backBar() + header("QR code") + '<div class="card"><p>Add your form link first, in <b>Your details</b>. The QR code points to it.</p><button class="btn pri" data-act="go" data-v="settings">Open Your details</button></div>';
   var qr = ""; try { var c = qrcode(0, "M"); c.addData(u); c.make(); qr = c.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (e) { qr = "<p>The QR code couldn't be made.</p>"; }
-  return backBar() + header("QR code", "Students scan it to ask for a seat. Show it on the board in class, or print it.") +
+  return backBar() + header("QR code", "Students scan it to ask for a seat. Project it on the classroom screen, or print it.") +
     '<div id="sign" class="card"><h3>Want a seat in this class?</h3><p class="sub">Scan to join my add list.</p><div class="qr">' + qr + '</div><div class="signwho">' + esc(name) + '</div><div class="small muted signurl">' + esc(u) + "</div></div>" +
     '<div class="row"><button class="btn pri" data-act="print">Print</button><button class="btn" data-act="copy" data-text="' + esc(u) + '" data-msg="Copied your form link.">Copy the form link</button></div>';
 }
