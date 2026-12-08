@@ -530,8 +530,9 @@ function stepWaitlists() {
     var n = insiteCount(s.sec), none = noWaitlist().indexOf(s.sec) >= 0, open = !!ST.paste[s.sec];
     var status = n ? '<span class="tag ok">' + plural(n, "student") + " added</span>" : none ? '<span class="tag ok">No one on the InSite waitlist</span>' : '<span class="tag warn">Not added yet</span>';
     return '<div class="card' + (open ? " hot" : "") + '"><div class="row" style="justify-content:space-between"><h3>' + esc(s.sec) + ' <span class="muted small">' + esc(s.course) + "</span></h3>" + status + "</div>" +
-      (open ? pasteCard(s.sec) : '<div class="row" style="margin-top:.5rem"><button class="btn' + (n || none ? "" : " pri") + '" data-act="openpaste" data-sec="' + esc(s.sec) + '">' + (n ? "Paste more from InSite" : "Paste the InSite waitlist") + "</button>" +
-        (n || none ? "" : '<button class="linkish" data-act="nolist" data-sec="' + esc(s.sec) + '"' + tip("Use this only if the section's InSite waitlist is empty. Form requests still come in.") + '>InSite shows no one waiting</button>') +
+      (open ? pasteCard(s.sec) : (n || none ? "" : '<p class="small" style="margin:.5rem 0 0">Is anyone on this section\'s InSite waitlist?</p>') +
+        '<div class="row" style="margin-top:.5rem"><button class="btn' + (n || none ? "" : " pri") + '" data-act="openpaste" data-sec="' + esc(s.sec) + '">' + (n ? "Paste more from InSite" : "Yes: paste the waitlist") + "</button>" +
+        (n || none ? "" : '<button class="btn" data-act="nolist" data-sec="' + esc(s.sec) + '"' + tip("Form requests still come in.") + '>No one is waiting</button>') +
         (none ? '<button class="linkish" data-act="undolist" data-sec="' + esc(s.sec) + '">Undo</button>' : "") + "</div>") + "</div>";
   }).join("");
   var ready = ST.d.secs.every(function (s) { return waitlistDone(s.sec); });
