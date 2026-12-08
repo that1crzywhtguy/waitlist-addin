@@ -82,8 +82,8 @@ function readRaw() {
         if (eIdx >= 0 && typeof EMAIL_PREVIOUS !== "undefined") {
           var ec = parts[eIdx].h.values[0], ek = ec.indexOf("Key"), emc = ec.indexOf("Message");
           if (ek >= 0 && emc >= 0) parts[eIdx].b.values.forEach(function (row, i) {
-            var key = str(row[ek]), old = EMAIL_PREVIOUS[key];
-            if (!old || String(row[emc] == null ? "" : row[emc]).replace(/\r/g, "").trim() !== old.trim()) return;
+            var key = str(row[ek]), olds = EMAIL_PREVIOUS[key] || [], cur = String(row[emc] == null ? "" : row[emc]).replace(/\r/g, "").trim();
+            if (!olds.some(function (o) { return o.trim() === cur; })) return;
             var nw = EMAIL_DEFAULTS.filter(function (e) { return e.key === key; })[0];
             if (!nw) return;
             tbs[eIdx].getDataBodyRange().getCell(i, emc).values = [[nw.message]];
@@ -120,7 +120,8 @@ var SETTINGS_ROWS = [
   ["LastFormResponse", 0, "Robot memory: last form response added."],
   ["Signature", "", "Ends every student email."],
   ["TermStarted", "", "Robot memory: when you started this term. Blank = not set up yet."],
-  ["PanelPending", "", "Robot memory: set when you change something, so emails go out on the next run."]];
+  ["PanelPending", "", "Robot memory: set when you change something, so emails go out on the next run."],
+  ["PreviewRequested", "", "Robot memory: set when you ask for the preview emails. The next run sends them and clears it."]];
 function load() { return (WINDOW ? rpc("readRaw", []) : readRaw()).then(applyRaw); }
 function applyRaw(raw) {
     ST.missing = raw && raw.missing ? raw : null;
@@ -723,7 +724,7 @@ function viewHome() {
     '<button class="btn wide" data-act="go" data-v="main" style="margin:.2rem 0 1.4rem">See everyone on my waitlists</button>' +
     '<h2 class="ask small-ask">Settings and new term</h2><div class="tiles small">' +
     tile("go", "Your details", "Name, signature, form link, invite hours.", ' data-v="settings"') +
-    tile("go", "Student emails", "Change what each email says.", ' data-v="emails"') +
+    tile("go", "Student emails", "See what each email says, change it, or email yourself a preview.", ' data-v="emails"') +
     tile("go", "QR code", "A QR code for your form. Project it on the classroom screen, or print it.", ' data-v="sign"') +
     tile("flow", "Your sections", "Add a section, or change a last day to add.", ' data-k="sections"') +
     tile("go", "Theme", "Ember or DVC, light or dark.", ' data-v="theme"') +
@@ -982,7 +983,8 @@ function viewEmails() {
   var cur = {}; (ST.d.emails || []).forEach(function (e) { cur[e.key] = e; });
   var legend = '<div class="card"><h3>Fill-ins</h3><p class="small muted">The tool swaps these for each student. Type them exactly, with the curly brackets.</p><ul class="how">' +
     FILLINS.map(function (f) { return "<li><code>" + esc(f[0]) + "</code> " + esc(f[1].replace("from Sections tab", "from Your sections").replace("Your FinalNote from Settings", "Your note for students who don't get a seat")) + "</li>"; }).join("") + "</ul></div>";
-  return '<div class="setupwrap">' + backBar() + header("Student emails", "What each email says. Every email also ends with your signature, and the waitlist ones get a Leave the waitlist button.") + legend +
+  return '<div class="setupwrap">' + backBar() + header("Student emails", "What each email says. Every email also ends with your signature, and the waitlist ones get a Leave the waitlist button.") +
+    '<div class="card"><h3>See them in your inbox</h3><p>Get one sample of every student email, filled in with a made-up student. They arrive within about 5 minutes.</p><button class="btn pri" data-act="preview" type="button">Email me the preview</button></div>' + legend +
     '<form data-form="emails">' + EMAIL_DEFAULTS.map(function (e, i) {
       var c = cur[e.key] || {}, subj = c.subject !== undefined && c.subject !== "" ? c.subject : e.subject, msg = c.message !== undefined && c.message !== "" ? c.message : e.message;
       return '<div class="card"><div class="kicker">' + esc(e.when) + '</div><div class="field" style="margin-top:.5rem"><label for="es-' + i + '">Subject</label><input id="es-' + i + '" name="s-' + e.key + '" type="text" value="' + esc(subj) + '"></div>' +
@@ -1308,6 +1310,9 @@ ACTIONS.fpick = function (el) {
   else if (ST.flow.kind === "seat") { ST.flow.key = null; ST.flow.newStudent = null; ST.flow.askNew = null; }
   ST.flow.picked = !!el.dataset.picked;
   ST.flow.step = el.dataset.step || null; ST.flow.undo = null; ST.open = null; render(); window.scrollTo(0, 0);
+};
+ACTIONS.preview = function () {
+  run(call("saveSettings", { PreviewRequested: stamp() }), "Preview requested. One sample of every student email arrives in your inbox within about 5 minutes.");
 };
 ACTIONS.finvite = function (el) { flowInvite(el.dataset.key, false); };
 ACTIONS.fheld = function (el) { flowInvite(el.dataset.key, true); };
