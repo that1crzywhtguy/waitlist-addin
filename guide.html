@@ -46,17 +46,7 @@ On a Mac: press <b>Command+N</b> to open a second window. Hover over the green b
 <p>Students ask for a seat with your <b>Microsoft Form</b>. The <b>Waitlist Tool</b> runs inside a tracker file in your OneDrive: it sets up each term, shows who's next when a seat opens, and keeps everything in order. Two <b>Power Automate flows</b> send the emails to your students. After setup, you only ever open the Waitlist Tool.</p>
 </section>
 
-<section class="step" data-step="1"><div class="step-head"><input type="checkbox" aria-label="Step 1 done"><h2><span class="num">1.</span> Make your copy of the Add Request form</h2></div>
-<ol>
-<li>Open the form template: <a id="tplLink" href="https://forms.cloud.microsoft/Pages/ShareFormPage.aspx?id=SmlUw-XMn0iyo6Kp0m4MP-3gh2j-gTRKvk3DHKrSKmdUQlUzVlZBRzBMTkRLQlVTSVdPQzg4T1M5MS4u&amp;sharetoken=aciAUms56Wpa9fU5FJDO" target="_blank" rel="noopener">Add Request form template</a>, then click <b>Duplicate it</b>. Sign in with your 4CD account if asked.</li>
-<li>Rename it: click the big title on the form itself (it starts with <b>Add Request:</b>, below the picture). The whole name turns blue. Type your own, for example <i>Add Request: Prof. Lee</i>, then press <b>Tab</b>. The top of the page says <b>Saving…</b>, then <b>Saved</b>, and the name up there changes too.</li>
-<li>Don't change, add or reorder the questions. The tool reads them in order.</li>
-<li>Leave the choices in the <b>Which class?</b> question for now. In step 3 the Waitlist Tool gives you your class list to paste in.</li>
-<li>Click <b>Collect responses</b>, then <b>Copy link</b>. Keep it handy; the Waitlist Tool asks for it in step 3.</li>
-</ol>
-</section>
-
-<section class="step" data-step="2"><div class="step-head"><input type="checkbox" aria-label="Step 2 done"><h2><span class="num">2.</span> Make your tracker file</h2></div>
+<section class="step" data-step="2"><div class="step-head"><input type="checkbox" aria-label="Step 2 done"><h2><span class="num">1.</span> Make your tracker file</h2></div>
 <ol>
 <li>Go to <a href="https://www.office.com/launch/onedrive" target="_blank" rel="noopener">OneDrive</a> (your 4CD account) and open <b>My files</b>.</li>
 <li>Click <b>+ Create or upload</b>, then <b>Folder</b>. Name it <code class="cp">Waitlist Tracker</code> and click <b>Create</b>.</li>
@@ -66,20 +56,20 @@ On a Mac: press <b>Command+N</b> to open a second window. Hover over the green b
 <div class="note">Both names must be exactly <b>Waitlist Tracker</b>. That's how the email flows find your file. The Waitlist Tool checks this for you in the next step.</div>
 </section>
 
-<section class="step" data-step="3"><div class="step-head"><input type="checkbox" aria-label="Step 3 done"><h2><span class="num">3.</span> Add the Waitlist Tool and set up</h2></div>
+<section class="step" data-step="3"><div class="step-head"><input type="checkbox" aria-label="Step 3 done"><h2><span class="num">2.</span> Add the Waitlist Tool and set up</h2></div>
 <ol>
 <li><button type="button" id="dlAddin" class="mt">Download the Waitlist Tool file</button> It saves as <code>Waitlist Tool.xml</code>.</li>
 <li>In your blank <b>Waitlist Tracker</b> workbook, on the <b>Home</b> tab, click <b>Add-ins</b>, then <b>Advanced…</b>.</li>
 <li>Click <b>Upload My Add-in</b> at the top right, then <b>Browse…</b>. Pick <code>Waitlist Tool.xml</code> and click <b>Upload</b>.</li>
 <li>A box says <b>Waitlist Tool loaded successfully</b>. Close it with the X.</li>
 <li>Click the new <b>Waitlist</b> tab at the top of Excel (next to <b>Home</b>), then click <b>Waitlist Tool</b>.</li>
-<li>The Waitlist Tool opens. Follow it: your details (paste the form link from step 1), a look, your sections, each section's InSite waitlist, then <b>Start the term</b>. On the sections step, the tool shows <b>Your form's class list</b>: copy it into your form's <b>Which class?</b> question the way it says.</li>
+<li>The Waitlist Tool opens and walks you through the rest: your details, a look, your sections, your Add Request form (it gives you the template and your class list), each section's InSite waitlist, then <b>Start the term</b>.</li>
 </ol>
 <p><i>You should see:</i> after this, the tool opens by itself whenever you open your tracker.</p>
-<div class="note">Excel keeps the tool in this browser. If you switch browsers or clear your browser's data, do steps 3.1 to 3.5 again.</div>
+<div class="note">Excel keeps the tool in this browser. If you switch browsers or clear your browser's data, do steps 2.1 to 2.5 again.</div>
 </section>
 
-<section class="step" data-step="4"><div class="step-head"><input type="checkbox" aria-label="Step 4 done"><h2><span class="num">4.</span> Install the email flows</h2></div>
+<section class="step" data-step="4"><div class="step-head"><input type="checkbox" aria-label="Step 4 done"><h2><span class="num">3.</span> Install the email flows</h2></div>
 <ol>
 <li>Go to <a href="https://make.powerautomate.com" target="_blank" rel="noopener">make.powerautomate.com</a> and sign in with your 4CD account.</li>
 <li>First, make your five connections. Open <a href="https://make.powerautomate.com/connections" target="_blank" rel="noopener">Connections</a>. For each name below, click <b>+ New connection</b>, search for it, click the one with this <b>exact</b> name, then click <b>Create</b>. Sign in with your 4CD account if asked.
@@ -95,17 +85,17 @@ On a Mac: press <b>Command+N</b> to open a second window. Hover over the green b
 </ol>
 </section>
 
-<section class="step" data-step="5"><div class="step-head"><input type="checkbox" aria-label="Step 5 done"><h2><span class="num">5.</span> Turn both flows on</h2></div>
+<section class="step" data-step="5"><div class="step-head"><input type="checkbox" aria-label="Step 5 done"><h2><span class="num">4.</span> Turn both flows on</h2></div>
 <ol>
 <li>In Power Automate, click <b>My flows</b> on the left, then click <b>Waitlist Engine</b>.</li>
 <li>A yellow bar says there's a potential problem with this flow. That's expected before the flow is on.</li>
 <li>Click <b>Turn on</b> at the top, once. Nothing seems to happen for a few seconds. Don't click again: it's a switch, and a second click turns it back off.</li>
 <li>After a few seconds, <b>Status</b> says <b>On</b> and the button says <b>Turn off</b>. That means it worked.</li>
-<li>Repeat steps 5.1 to 5.4 for <b>Waitlist Daily check</b>.</li>
+<li>Repeat steps 4.1 to 4.4 for <b>Waitlist Daily check</b>.</li>
 </ol>
 </section>
 
-<section class="step" data-step="6"><div class="step-head"><input type="checkbox" aria-label="Step 6 done"><h2><span class="num">6.</span> Test it</h2></div>
+<section class="step" data-step="6"><div class="step-head"><input type="checkbox" aria-label="Step 6 done"><h2><span class="num">5.</span> Test it</h2></div>
 <p>Each result takes up to 5 minutes, since the Engine checks every 5 minutes.</p>
 <ol>
 <li><b>See what students get.</b> Email yourself with the subject <code class="cp">WL# preview</code>.<br><i>You should get:</i> ten emails, one for each email students can get, filled in with a sample student.</li>
@@ -120,7 +110,7 @@ On a Mac: press <b>Command+N</b> to open a second window. Hover over the green b
 <li>Each new term: in the tool, choose <b>Start a new term</b>.</li>
 <li>If something goes wrong, you get an email titled <b>Waitlist tool problem</b> with what failed and what to do.</li>
 <li>Don't rename or move the tracker.</li>
-<li>No <b>Waitlist</b> tab in Excel? Do steps 3.1 to 3.5 again in this browser.</li></ul>
+<li>No <b>Waitlist</b> tab in Excel? Do steps 2.1 to 2.5 again in this browser.</li></ul>
 </section></main><script>
 (function(){ let t=""; try{ t=localStorage.getItem("wl2_theme")||""; }catch(e){}
   function set(v){ if(v) document.documentElement.setAttribute("data-theme",v); else document.documentElement.removeAttribute("data-theme");
