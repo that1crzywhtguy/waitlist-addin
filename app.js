@@ -406,7 +406,7 @@ function stepSections(maint) {
       (n ? "" : '<button class="btn sm" data-act="delsec" data-sec="' + esc(s.sec) + '" aria-label="Remove section ' + esc(s.sec) + '">Remove</button>') + "</li>";
   }).join("") + "</ul>" : '<p class="empty">No sections yet.</p>';
   var form = ST.form && ST.form.kind === "section" ? sectionForm(ST.form.pre) : "";
-  return '<div class="card"><h2>Your sections</h2><p class="muted small">Add each section that uses the waitlist, one at a time.</p><p class="small">Need your section numbers? In InSite, open the <b>Classes</b> tile. Each class shows its section number.</p><div class="row" style="margin:.2rem 0 .6rem"><a class="btn sm" href="' + INSITE + '" target="_blank" rel="noopener"' + tip("Opens InSite in a new tab.") + '>Open InSite ↗</a></div>' + list +
+  return '<div class="card"><h2>Your sections</h2><p class="muted small">Add each section that uses the waitlist, one at a time.</p><p class="small">First, click this link and keep InSite open. It has what you need for each section below.</p><div class="row" style="margin:.2rem 0 .6rem"><a class="btn sm" href="' + INSITE + '" target="_blank" rel="noopener"' + tip("Opens InSite in a new tab.") + '>Open InSite ↗</a></div>' + list +
     (form ? "" : '<div class="row" style="margin-top:.6rem"><button class="btn' + (secs.length ? "" : " pri") + '" data-act="newsec">Add a section</button></div>') + "</div>" + form +
     (maint && secs.length ? formListCard() : "") +
     (maint ? "" : '<div class="row end"><button class="btn pri" data-act="step" data-n="2"' + (secs.length ? "" : " disabled") + ">Next: your form</button></div>");
