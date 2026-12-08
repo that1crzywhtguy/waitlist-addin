@@ -514,7 +514,7 @@ function pasteCard(sec) {
   }).join("") + "</ul></div>" : "";
   var parsedNone = p.text && !rows.length;
   return '<div class="raise stack">' +
-    '<ol class="how"><li>In <a href="' + INSITE + '" target="_blank" rel="noopener">InSite</a>, open the <b>Classes</b> tile, then <b>Multi-Purpose Roster</b> for section ' + esc(sec) + ".</li>" +
+    '<ol class="how"><li><a class="btn sm" href="' + INSITE + '" target="_blank" rel="noopener">Open InSite ↗</a> Then click section ' + esc(sec) + ".</li>" +
     "<li>Open the waitlist. Select the whole list and copy it (Ctrl+C).</li><li>Click in the box below and paste (Ctrl+V).</li></ol>" +
     '<label for="paste-' + esc(sec) + '">InSite waitlist for ' + esc(sec) + '</label><textarea id="paste-' + esc(sec) + '" data-paste="' + esc(sec) + '" autofocus placeholder="Paste here">' + esc(p.text) + "</textarea>" +
     (parsedNone ? '<p class="err">No student IDs found in what you pasted. Copy the list again, or add the students one at a time below.</p>' : "") +
@@ -667,7 +667,7 @@ function nextCard(sec, w, s) {
   return '<div class="card hot"><div class="kicker"' + tip("When a seat opens in InSite, this is who gets it. Students are in line in the order they reached you, from InSite or your form.") + '>When a seat opens</div><h3 style="margin-top:.3rem">Next in line: #' + (n.pos || 1) + "</h3>" +
     '<div class="who">' + esc(n.name) + '</div><div class="facts">' + esc(n.source === "InSite waitlist" ? "InSite waitlist" : "Asked through your form") + " · " + esc(n.email) + "</div>" + (emailTag(n) ? "<div>" + emailTag(n) + "</div>" : "") +
     '<div class="idbox"><span class="small muted">ID</span><b>' + esc(n.id) + '</b><button class="btn sm" data-act="copy" data-text="' + esc(n.id) + '"' + tip("Copies the student ID, so you can paste it into InSite.") + ">Copy ID</button></div>" +
-    '<ol class="how"><li>In <a href="' + INSITE + '" target="_blank" rel="noopener"' + tip("Opens InSite in a new tab.") + '>InSite</a>, open <b>Classes</b>, then <b>Multi-Purpose Roster</b> for ' + esc(sec) + ", and give this ID an add authorization.</li><li>Then come back and click the button.</li></ol>" +
+    '<ol class="how"><li><a class="btn sm" href="' + INSITE + '" target="_blank" rel="noopener"' + tip("Opens InSite in a new tab.") + '>Open InSite ↗</a> Then click section ' + esc(sec) + ", and give this ID an add authorization.</li><li>Then come back and click the button.</li></ol>" +
     (ST.open === k ? "" : '<button class="btn pri wide" data-act="ask" data-key="' + k + '"' + tip("Marks " + first(n.name) + " invited. They get an email saying they have " + ST.d.hours + " hours to register. You confirm first.") + ">I sent " + esc(first(n.name)) + " the add authorization</button>") +
     confirmBox(k, "Mark " + esc(n.name) + " as invited? They get an email within about 5 minutes saying they have " + ST.d.hours + " hours to register.", "Yes, mark invited", "invite", n.key) +
     (ST.open === "off:" + n.key ? confirmBox("off:" + n.key, "Take " + esc(n.name) + " off the list? They get an email saying they're off the waitlist, and everyone behind them moves up.", "Yes, take them off", "off", n.key, true) :
@@ -836,7 +836,7 @@ function viewFlowInner() {
       '<div class="who big">' + esc(n.name) + '</div><div class="facts">' + (n.source === "InSite waitlist" ? "From the InSite waitlist" : "Asked through your form") + " · " + esc(n.email) + "</div>" +
       stepsHtml([
         'Copy their student ID.<div class="idbox"><b>' + esc(n.id) + '</b><button class="btn sm" data-act="copy" data-text="' + esc(n.id) + '">Copy ID</button></div>',
-        'Open InSite. Click <b>Classes</b>, then <b>Multi-Purpose Roster</b>, then section ' + esc(F.sec) + '. Give this ID an add authorization.<div><a class="btn sm" href="' + INSITE + '" target="_blank" rel="noopener">Open InSite ↗</a></div>',
+        '<a class="btn sm" href="' + INSITE + '" target="_blank" rel="noopener">Open InSite ↗</a> Then click section ' + esc(F.sec) + ' and give this ID an add authorization.',
         "Come back here and click the button below."]) +
       (ST.open === k ? confirmBox(k, "Mark " + esc(n.name) + " as invited? They get an email within about 5 minutes saying they have " + ST.d.hours + " hours to register.", "Yes, mark invited", "finvite", n.key) :
         '<button class="btn pri wide" data-act="ask" data-key="' + k + '">I sent ' + esc(first(n.name)) + " the add authorization</button>") +
