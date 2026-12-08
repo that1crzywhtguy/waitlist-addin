@@ -735,7 +735,7 @@ function viewFlowInner() {
       }).join("") + "</div>";
     }
     var s0 = ST.d.secs.filter(function (x) { return x.sec === F.sec; })[0];
-    if (s0 && s0.pair && !F.picked) {
+    if (s0 && s0.pair && !F.picked && !(F.key && findReq(F.key) && findReq(F.key).status === "Waiting")) {
       var pa = waitingFor(s0.sec)[0], pb = waitingFor(s0.pair)[0];
       if (pa && pb) {
         var desc = function (r) { var so = ST.d.secs.filter(function (x) { return x.sec === r.sec; })[0] || {}; return "Next in " + esc(r.sec) + (so.details ? " · " + esc(so.details) : "") + " · waiting since " + (r.requested ? fmtDay(r.requested) : "setup"); };
@@ -744,10 +744,17 @@ function viewFlowInner() {
       }
       if (!pa && pb) F.sec = s0.pair;
     }
-    var n = waitingFor(F.sec)[0];
+    if (F.step === "choose") {
+      var sc = ST.d.secs.filter(function (x) { return x.sec === F.sec; })[0] || {};
+      return out + '<h2 class="ask">Who gets this seat?</h2><p class="muted">Pick any student waiting in ' + esc(F.sec) + (sc.pair ? " or " + esc(sc.pair) : "") + '. They\'re listed in line order.</p>' +
+        studentTiles(waitingFor(F.sec).concat(sc.pair ? waitingFor(sc.pair) : []), "who") +
+        '<p style="margin:.8rem 0 0"><button class="linkish" data-act="fpick" data-sec="' + esc(F.sec) + '" data-step="who">Back to the next in line</button></p>';
+    }
+    var fk = F.key ? findReq(F.key) : null, manual = !!(fk && fk.status === "Waiting");
+    var n = manual ? fk : waitingFor(F.sec)[0];
     if (!n) return out + '<div class="card"><p>No one is waiting in ' + esc(F.sec) + ' right now.</p><button class="btn" data-act="home">Back to start</button></div>';
     var k = "inv:" + n.key;
-    return out + '<div class="card hot"><div class="kicker">Next in line for ' + esc(F.sec) + "</div>" +
+    return out + '<div class="card hot"><div class="kicker">' + (manual ? "Out of line order · #" + (n.pos || "") + " in " + esc(n.sec) : "Next in line for " + esc(F.sec)) + "</div>" +
       '<div class="who big">' + esc(n.name) + '</div><div class="facts">' + (n.source === "InSite waitlist" ? "From the InSite waitlist" : "Asked through your form") + " · " + esc(n.email) + "</div>" +
       stepsHtml([
         'Copy their student ID.<div class="idbox"><b>' + esc(n.id) + '</b><button class="btn sm" data-act="copy" data-text="' + esc(n.id) + '">Copy ID</button></div>',
@@ -755,7 +762,8 @@ function viewFlowInner() {
         "Come back here and click the button below."]) +
       (ST.open === k ? confirmBox(k, "Mark " + esc(n.name) + " as invited? They get an email within about 5 minutes saying they have " + ST.d.hours + " hours to register.", "Yes, mark invited", "finvite", n.key) :
         '<button class="btn pri wide" data-act="ask" data-key="' + k + '">I sent ' + esc(first(n.name)) + " the add authorization</button>") +
-      '<p style="margin:.8rem 0 0"><button class="linkish" data-act="flow" data-k="off" data-key="' + esc(n.key) + '">' + esc(first(n.name)) + " shouldn't get this seat</button></p></div>";
+      '<p style="margin:.8rem 0 0;display:flex;gap:1.2rem;flex-wrap:wrap"><button class="linkish" data-act="fpick" data-sec="' + esc(F.sec) + '" data-step="choose">Invite a different student</button>' +
+        '<button class="linkish" data-act="flow" data-k="off" data-key="' + esc(n.key) + '">' + esc(first(n.name)) + " shouldn't get this seat</button></p></div>";
   }
   if (F.kind === "registered" || F.kind === "noreg") {
     var reg = F.kind === "registered";
@@ -1206,6 +1214,7 @@ ACTIONS.fpick = function (el) {
   if (el.dataset.k2) ST.flow.kind = el.dataset.k2;
   if (el.dataset.sec) ST.flow.sec = el.dataset.sec;
   if (el.dataset.key) { ST.flow.key = el.dataset.key; var r = findReq(el.dataset.key); if (r) ST.flow.sec = r.sec; }
+  else if (ST.flow.kind === "seat") ST.flow.key = null;
   ST.flow.picked = !!el.dataset.picked;
   ST.flow.step = el.dataset.step || null; ST.flow.undo = null; ST.open = null; render(); window.scrollTo(0, 0);
 };
