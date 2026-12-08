@@ -2,7 +2,11 @@
    The Power Automate Engine sends every student email within about 5 minutes of a change. */
 "use strict";
 var INSITE = "https://selfservice.4cd.edu/Student/Student/Faculty?hideProxyDialog=false";
-var POS_F = '=IF(Requests[[#This Row],[Status]]="Waiting",COUNTIFS(Requests[Section],Requests[[#This Row],[Section]],Requests[Status],"Waiting",Requests[Order],"<="&Requests[[#This Row],[Order]]),"")';
+/* Place in line: students still waiting at or ahead of this row, plus anyone ahead who was added over the cap (Held)
+   and is still invited or enrolled. */
+var POS_F = '=IF(Requests[[#This Row],[Status]]="Waiting",COUNTIFS(Requests[Section],Requests[[#This Row],[Section]],Requests[Status],"Waiting",Requests[Order],"<="&Requests[[#This Row],[Order]])' +
+  '+COUNTIFS(Requests[Section],Requests[[#This Row],[Section]],Requests[Held],"Yes",Requests[Status],"Invited",Requests[Order],"<"&Requests[[#This Row],[Order]])' +
+  '+COUNTIFS(Requests[Section],Requests[[#This Row],[Section]],Requests[Held],"Yes",Requests[Status],"Enrolled",Requests[Order],"<"&Requests[[#This Row],[Order]]),"")';
 var KEY_F = '=Requests[[#This Row],[Section]]&"-"&Requests[[#This Row],[Order]]';
 var ACTIVE = { Waiting: 1, Invited: 1 };
 
@@ -73,6 +77,13 @@ function readRaw() {
         out.url = fileUrl();
         var sIdx = names.indexOf("Sections"), need = ["Details", "Pair", "College"].filter(function (c) { return out.Sections.cols.indexOf(c) < 0; });
         need.forEach(function (c) { tbs[sIdx].columns.add(null, null, c); out.Sections.cols.push(c); out.Sections.rows.forEach(function (r) { r[c] = ""; }); });
+        /* Older trackers: add the Held column and the line formula that counts it. */
+        var rIdx = names.indexOf("Requests");
+        if (out.Requests.cols.indexOf("Held") < 0) {
+          tbs[rIdx].columns.add(null, null, "Held"); out.Requests.cols.push("Held"); out.Requests.rows.forEach(function (r) { r.Held = ""; });
+          var pc = parts[rIdx].h.values[0].indexOf("Position"), nr = parts[rIdx].b.values.length;
+          if (pc >= 0 && nr) tbs[rIdx].getDataBodyRange().getColumn(pc).formulas = parts[rIdx].b.values.map(function () { return [POS_F]; });
+        }
         var have = out.Settings.rows.map(function (r) { return str(r.Setting); });
         var add = SETTINGS_ROWS.filter(function (r) { return have.indexOf(r[0]) < 0; });
         if (!add.length) return out;
@@ -191,7 +202,7 @@ function editing() {
   });
 }
 function orderNow() { return Math.floor(Date.now() - Date.UTC(2026, 0, 1)); }
-function addStudents(sec, list, source) {
+function addStudents(sec, list, source, status) {
   return Excel.run(function (ctx) {
     var t = ctx.workbook.tables.getItem("Requests"), b = t.getDataBodyRange().load("values"), h = t.getHeaderRowRange().load("values");
     var added = 0, skipped = 0;
@@ -206,7 +217,7 @@ function addStudents(sec, list, source) {
         if (ids.indexOf(s.id) >= 0) { skipped++; return; }
         var row = cols.map(function () { return ""; });
         row[C("Section")] = sec; row[C("Name")] = s.name; row[C("StudentID")] = s.id; row[C("Email")] = s.email;
-        row[C("Source")] = source || "InSite waitlist"; row[C("Status")] = "Waiting"; row[C("Position")] = POS_F; row[C("Requested")] = stamp();
+        row[C("Source")] = source || "InSite waitlist"; row[C("Status")] = status || "Waiting"; row[C("Position")] = POS_F; row[C("Requested")] = stamp();
         row[C("Order")] = base + rows.length; row[C("Key")] = KEY_F; row[C("OnDeck")] = "-";
         rows.push(row); ids.push(s.id);
       });
@@ -217,6 +228,19 @@ function addStudents(sec, list, source) {
       .then(function () { return added ? setPending(ctx) : null; })
       .then(function () { return ctx.sync(); })
       .then(function () { return { added: added, skipped: skipped }; });
+  });
+}
+function releaseHolds(secs) {
+  return Excel.run(function (ctx) {
+    var t = ctx.workbook.tables.getItem("Requests"), b = t.getDataBodyRange().load("values"), h = t.getHeaderRowRange().load("values");
+    return ctx.sync().then(function () {
+      var cols = h.values[0], C = function (n) { return colIndex(cols, n); }, n = 0;
+      if (C("Held") < 0) return null;
+      b.values.forEach(function (r, i) {
+        if (secs.indexOf(str(r[C("Section")])) >= 0 && str(r[C("Held")]) === "Yes") { b.getCell(i, C("Held")).values = [[""]]; n++; }
+      });
+      return n ? setPending(ctx) : null;
+    }).then(function () { return ctx.sync(); });
   });
 }
 function addSection(sec, course, last, extra) {
@@ -300,7 +324,7 @@ function applyTheme(t) {
 function setMulti(v) { docSetting("wl.multi", !!v); return Promise.resolve(); }
 function setFormListDone(v) { docSetting("wl.formListDone", !!v); return Promise.resolve(); }
 function setNoWaitlist(a) { docSetting("wl.noWaitlist", a); return Promise.resolve(); }
-var BACK = { createTracker: function (d) { return createTracker(d); }, saveEmails: function (l) { return saveEmails(l); }, readRaw: readRaw, updateRequest: updateRequest, addStudents: addStudents, syncInsite: syncInsite, addSection: addSection, editSection: editSection,
+var BACK = { createTracker: function (d) { return createTracker(d); }, saveEmails: function (l) { return saveEmails(l); }, readRaw: readRaw, updateRequest: updateRequest, addStudents: addStudents, releaseHolds: releaseHolds, syncInsite: syncInsite, addSection: addSection, editSection: editSection,
   saveSettings: saveSettings, clearTerm: clearTerm, showSheet: showSheet, setTermStarted: setTermStarted, setNoWaitlist: setNoWaitlist, setTheme: setTheme, setFormListDone: setFormListDone, setMulti: setMulti };
 /* In the big window, every read and write goes through the panel, which owns the tracker. */
 var RPC = { seq: 0, wait: {} };
@@ -640,6 +664,7 @@ function viewHelp() {
     '<div class="card"><h2>The line</h2><p>Each section has one line. Students get in line in the order they reach you: InSite students when you paste or sync them (in InSite order), form students when they submit. When you sync, anyone who left the InSite waitlist comes off your list quietly. Every student gets an email with their place in line, and another when they move up.</p></div>' +
     '<div class="card"><h2>What happened?</h2><ul class="how">' +
     "<li><b>A seat opened.</b> The tool shows who's next and their student ID. You give that ID an add authorization in InSite, then tell the tool. The student gets an email saying they have " + h + " hours to register.</li>" +
+    "<li><b>Add a student by hand.</b> Anyone on the waitlist, in any order, or any student ID, whether or not a seat opened. If you're going over your cap, everyone behind them keeps their place in line until the next time you use <b>A seat opened</b>.</li>" +
     "<li><b>A student registered.</b> They come off the waitlist. No email.</li>" +
     "<li><b>A student didn't register.</b> They come off the list with an email saying the seat went to the next student. Revoke their add authorization in InSite. The tool then offers to invite the next student.</li>" +
     "<li><b>Take a student off the list.</b> For someone who dropped or doesn't need the seat. They get an email saying they're off the waitlist.</li>" +
@@ -675,7 +700,7 @@ function viewHome() {
   return header("Waitlist Tool", sub) + over + alerts +
     '<h2 class="ask">What happened?</h2><div class="tiles">' +
     tile("flow", "A seat opened", "Invite the next student in line.", ' data-k="seat"', wait.length ? "" : "No one is waiting right now.") +
-    tile("flow", "Invite a student by hand", "Anyone on the waitlist, in any order, or someone who isn't on it.", ' data-k="seat" data-manual="1"', openSecs().length ? "" : "Add a section first.") +
+    tile("flow", "Add a student by hand", "Pick someone from the waitlist, or type their student ID. Seat open or not.", ' data-k="seat" data-manual="1"', openSecs().length ? "" : "Set up a section first, in Your sections.") +
     tile("flow", "A student registered", "They're in the class. Take them off the waitlist.", ' data-k="registered"', inv.length ? "" : "No one is invited right now.") +
     tile("flow", "A student didn't register", "Their time ran out. Give the seat to the next student.", ' data-k="noreg"', inv.length ? "" : "No one is invited right now.") +
     tile("flow", "Take a student off the list", "They dropped, got in another way, or don't need the seat.", ' data-k="off"', wait.length || inv.length ? "" : "No one is on your lists.") +
@@ -721,11 +746,12 @@ function viewFlowInner() {
   var F = ST.flow, out = backBar();
   var r = F.key ? findReq(F.key) : null;
   if (F.kind === "seat") {
-    out += F.manual ? header("Invite a student by hand", "Anyone on the waitlist, in any order, or someone who isn't on it.") : header("A seat opened", "Invite the next student in line.");
-    if (F.pendingId && F.sec) {
-      var pr = ST.d.reqs.filter(function (r) { return r.sec === F.sec && r.id === F.pendingId && r.status === "Waiting"; })[0];
-      if (pr) { F.key = pr.key; F.pendingId = null; F.step = "who"; }
-    }
+    out += F.manual ? header("Add a student by hand", "Pick someone from the waitlist, or type their student ID. Seat open or not.") : header("A seat opened", "Invite the next student in line.");
+    if (F.step === "done") return out + doneHtml((F.held ? "Added " : "Invited ") + esc(F.name), [
+      "They get an email within about 5 minutes saying they have " + ST.d.hours + " hours to register.",
+      F.held ? "You're over your cap, so everyone behind them keeps their place in line. The line moves again the next time you use <b>A seat opened</b> in " + esc(F.sec) + "." : "",
+      "When they register, come back and choose <b>A student registered</b>. If they don't, the tool emails you when their time runs out."].filter(Boolean),
+      (F.undo ? undoBtn() : "") + (!F.manual && waitingFor(F.sec).length ? '<button class="btn pri" data-act="fpick" data-sec="' + esc(F.sec) + '" data-step="who">Another seat opened in ' + esc(F.sec) + "</button>" : ""));
     if (F.manual && !F.sec) {
       var ms = openSecs();
       if (ms.length === 1) F.sec = ms[0].sec;
@@ -733,9 +759,6 @@ function viewFlowInner() {
         return tile("fpick", esc(s.sec) + " · " + esc(s.course), plural(waitingFor(s.sec).length, "student") + " waiting", ' data-sec="' + esc(s.sec) + '" data-step="choose"');
       }).join("") + "</div>";
     }
-    if (F.step === "done") return out + doneHtml("Invited " + esc(F.name), ["They get an email within about 5 minutes saying they have " + ST.d.hours + " hours to register.",
-      "When they register, come back and choose <b>A student registered</b>. If they don't, the tool emails you when their time runs out."],
-      undoBtn() + (waitingFor(F.sec).length ? '<button class="btn pri" data-act="fpick" data-sec="' + esc(F.sec) + '" data-step="who">Another seat opened in ' + esc(F.sec) + "</button>" : ""));
     if (!F.sec) {
       var os = openSecs().filter(function (s) { return waitingFor(s.sec).length || (s.pair && waitingFor(s.pair).length); })
         .filter(function (s, i, arr) { return !s.pair || !arr.slice(0, i).some(function (x) { return x.sec === s.pair; }); });
@@ -746,8 +769,9 @@ function viewFlowInner() {
         return tile("fpick", label, plural(n, "student") + " waiting" + (s.pair ? " · these share seats" : ""), ' data-sec="' + esc(s.sec) + '" data-step="who"');
       }).join("") + "</div>";
     }
+    var fk = F.key ? findReq(F.key) : null, picked = !!(fk && fk.status === "Waiting");
     var s0 = ST.d.secs.filter(function (x) { return x.sec === F.sec; })[0];
-    if (s0 && s0.pair && !F.picked && !F.manual && F.step !== "choose" && !(F.key && findReq(F.key) && findReq(F.key).status === "Waiting")) {
+    if (s0 && s0.pair && !F.picked && !F.manual && F.step !== "choose" && !picked) {
       var pa = waitingFor(s0.sec)[0], pb = waitingFor(s0.pair)[0];
       if (pa && pb) {
         var desc = function (r) { var so = ST.d.secs.filter(function (x) { return x.sec === r.sec; })[0] || {}; return "Next in " + esc(r.sec) + (so.details ? " · " + esc(so.details) : "") + " · waiting since " + (r.requested ? fmtDay(r.requested) : "setup"); };
@@ -756,30 +780,42 @@ function viewFlowInner() {
       }
       if (!pa && pb) F.sec = s0.pair;
     }
+    var sc = ST.d.secs.filter(function (x) { return x.sec === F.sec; })[0] || {};
+    if (F.manual && !picked && !F.newStudent) F.step = "choose";
     if (F.step === "choose") {
-      var sc = ST.d.secs.filter(function (x) { return x.sec === F.sec; })[0] || {};
       var wl = waitingFor(F.sec).concat(sc.pair ? waitingFor(sc.pair) : []);
-      var notOn = ST.form && ST.form.kind === "manual" && ST.form.sec === F.sec ?
-        '<div class="card hot" style="margin-top:1rem">' + manualForm(F.sec) + '<button class="btn sm" data-act="cancelform" style="margin-top:.5rem">Cancel</button></div>' :
-        '<button class="btn wide" data-act="manualpick" data-sec="' + esc(F.sec) + '" style="margin-top:1rem">Someone who isn\'t on the waitlist</button>';
-      return out + '<h2 class="ask">Who are you inviting?</h2>' + (wl.length ? '<p class="muted">Everyone waiting in ' + esc(F.sec) + (sc.pair ? " or " + esc(sc.pair) : "") + ", in line order.</p>" + studentTiles(wl, "who") : '<p class="muted">No one is waiting in ' + esc(F.sec) + ".</p>") + notOn +
+      var ask = F.askNew;
+      var idForm = F.manual ? '<form class="card stack" data-form="addid" data-sec="' + esc(F.sec) + '" style="margin-top:1rem"><h3>Or type their student ID</h3>' +
+        '<div class="field"><label for="a-id">Student ID</label><input id="a-id" name="id" type="text" inputmode="numeric" value="' + esc(ask ? ask.id : "") + '"' + (ask ? "" : " autofocus") + "></div>" +
+        (ask ? '<p>ID ' + esc(ask.id) + " isn't on your " + esc(F.sec) + " waitlist. Type their name and email so the tool can email them.</p>" +
+          '<div class="field"><label for="a-name">Name</label><input id="a-name" name="name" type="text" autofocus></div>' +
+          '<div class="field"><label for="a-email">Email</label><input id="a-email" name="email" type="email"></div>' : "") +
+        '<p class="err" data-err></p><div class="row"><button class="btn pri" type="submit">Next</button></div></form>' : "";
+      return out + '<h2 class="ask">' + (F.manual ? "Who are you adding?" : "Who gets this seat?") + "</h2>" +
+        (wl.length ? '<p class="muted">Everyone waiting in ' + esc(F.sec) + (sc.pair ? " or " + esc(sc.pair) : "") + ", in line order.</p>" + studentTiles(wl, "who") : '<p class="muted">No one is waiting in ' + esc(F.sec) + ".</p>") + idForm +
         (F.manual ? "" : '<p style="margin:.8rem 0 0"><button class="linkish" data-act="fpick" data-sec="' + esc(F.sec) + '" data-step="who">Back to the next in line</button></p>');
     }
-    var fk = F.key ? findReq(F.key) : null, manual = !!(fk && fk.status === "Waiting");
-    if (F.manual && !manual) { F.step = "choose"; return viewFlowInner(); }
-    var n = manual ? fk : waitingFor(F.sec)[0];
+    var nw = F.manual && !picked ? F.newStudent : null;
+    var n = nw || (picked ? fk : waitingFor(F.sec)[0]);
     if (!n) return out + '<div class="card"><p>No one is waiting in ' + esc(F.sec) + ' right now.</p><button class="btn" data-act="home">Back to start</button></div>';
-    var k = "inv:" + n.key;
-    return out + '<div class="card hot"><div class="kicker">' + (manual ? "Out of line order · #" + (n.pos || "") + " in " + esc(n.sec) : "Next in line for " + esc(F.sec)) + "</div>" +
-      '<div class="who big">' + esc(n.name) + '</div><div class="facts">' + (n.source === "InSite waitlist" ? "From the InSite waitlist" : "Asked through your form") + " · " + esc(n.email) + "</div>" +
+    var nsec = n.sec || F.sec, k = "inv:" + (nw ? "new" : n.key);
+    var kick = nw ? "Not on your waitlist · " + esc(nsec) : F.manual || picked ? "#" + (n.pos || "") + " in line · " + esc(nsec) : "Next in line for " + esc(nsec);
+    var facts = nw ? "ID " + esc(n.id) + " · " + esc(n.email) : (n.source === "InSite waitlist" ? "From the InSite waitlist" : n.source === "Form" ? "Asked through your form" : "Added by you") + " · " + esc(n.email);
+    var confirm;
+    if (ST.open !== k) confirm = '<button class="btn pri wide" data-act="ask" data-key="' + k + '">I sent ' + esc(first(n.name)) + " the add authorization</button>";
+    else if (nw) confirm = confirmBox(k, "Mark " + esc(n.name) + " as invited? They get an email within about 5 minutes saying they have " + ST.d.hours + " hours to register.", "Yes, mark invited", "fnewinvite", "new");
+    else if (F.manual) confirm = '<div class="confirm"><p><b>Did a seat open for ' + esc(first(n.name)) + "?</b> " + esc(first(n.name)) + " gets an email within about 5 minutes saying they have " + ST.d.hours + " hours to register.</p>" +
+      '<div class="tiles">' + tile("fheld", "No, I'm going over my cap", "Everyone behind " + esc(first(n.name)) + " keeps their place in line.", ' data-key="' + esc(n.key) + '"') +
+      tile("finvite", "Yes, a seat opened", "Everyone behind " + esc(first(n.name)) + " moves up one.", ' data-key="' + esc(n.key) + '"') + '</div><button class="btn" data-act="cancel">Cancel</button></div>';
+    else confirm = confirmBox(k, "Mark " + esc(n.name) + " as invited? They get an email within about 5 minutes saying they have " + ST.d.hours + " hours to register.", "Yes, mark invited", "finvite", n.key);
+    return out + '<div class="card hot"><div class="kicker">' + kick + "</div>" +
+      '<div class="who big">' + esc(n.name) + '</div><div class="facts">' + facts + "</div>" +
       stepsHtml([
         'Copy their student ID.<div class="idbox"><b>' + esc(n.id) + '</b><button class="btn sm" data-act="copy" data-text="' + esc(n.id) + '">Copy ID</button></div>',
-        '<a class="btn sm" href="' + INSITE + '" target="_blank" rel="noopener">Open InSite ↗</a> Then click section ' + esc(F.sec) + ' and give this ID an add authorization.',
-        "Come back here and click the button below."]) +
-      (ST.open === k ? confirmBox(k, "Mark " + esc(n.name) + " as invited? They get an email within about 5 minutes saying they have " + ST.d.hours + " hours to register.", "Yes, mark invited", "finvite", n.key) :
-        '<button class="btn pri wide" data-act="ask" data-key="' + k + '">I sent ' + esc(first(n.name)) + " the add authorization</button>") +
-      '<p style="margin:.8rem 0 0;display:flex;gap:1.2rem;flex-wrap:wrap"><button class="linkish" data-act="fpick" data-sec="' + esc(F.sec) + '" data-step="choose">Invite a different student</button>' +
-        '<button class="linkish" data-act="flow" data-k="off" data-key="' + esc(n.key) + '">' + esc(first(n.name)) + " shouldn't get this seat</button></p></div>";
+        '<a class="btn sm" href="' + INSITE + '" target="_blank" rel="noopener">Open InSite ↗</a> Then click section ' + esc(nsec) + ' and give this ID an add authorization.',
+        "Come back here and click the button below."]) + confirm +
+      '<p style="margin:.8rem 0 0;display:flex;gap:1.2rem;flex-wrap:wrap"><button class="linkish" data-act="fpick" data-sec="' + esc(F.sec) + '" data-step="choose">' + (F.manual ? "Pick a different student" : "Invite a different student") + "</button>" +
+        (nw ? "" : '<button class="linkish" data-act="flow" data-k="off" data-key="' + esc(n.key) + '">' + esc(first(n.name)) + " shouldn't get this seat</button>") + "</p></div>";
   }
   if (F.kind === "registered" || F.kind === "noreg") {
     var reg = F.kind === "registered";
@@ -832,6 +868,20 @@ function startFlow(kind, key) {
   ST.flow = { kind: kind, key: key || null, sec: r ? r.sec : null, step: r ? "confirm" : null };
   render(); window.scrollTo(0, 0);
 }
+/* Invite from the seat page. held = added over the cap: they keep counting in the line for everyone behind them.
+   A real open seat (held = false) releases every hold in the section and its pair, since the overage is gone. */
+function flowInvite(key, held) {
+  var r = findReq(key), prev = r.status, F = ST.flow, manual = F && F.manual;
+  var so = ST.d.secs.filter(function (x) { return x.sec === r.sec; })[0] || {};
+  ST.busy = true;
+  call("updateRequest", key, { Status: "Invited", OnDeck: "-", Held: held ? "Yes" : "" })
+    .then(function () { return held ? null : call("releaseHolds", [r.sec].concat(so.pair ? [so.pair] : [])); })
+    .then(function () { return load(); }).then(function () {
+      ST.busy = false; ST.open = null;
+      ST.flow = { kind: "seat", manual: manual, held: held, step: "done", sec: r.sec, name: r.name, undo: { key: key, status: "Invited", prev: prev, name: r.name } };
+      render(); window.scrollTo(0, 0);
+    }, function (e) { ST.busy = false; render(); toast("That didn't save: " + (e && e.message ? e.message : e), true); });
+}
 function flowStatus(key, status, kind) {
   var r = findReq(key), prev = r.status;
   ST.busy = true;
@@ -871,7 +921,7 @@ function createTracker(d) {
   return Excel.run(function (ctx) {
     var wb = ctx.workbook, sheets = wb.worksheets;
     sheets.load("items/name");
-    var REQ = ["Section", "Name", "StudentID", "Email", "Source", "Status", "Position", "Requested", "Invited", "Notes", "Order", "SentStatus", "SentPosition", "NoShowFlag", "Key", "OnDeck", "FormResponse"];
+    var REQ = ["Section", "Name", "StudentID", "Email", "Source", "Status", "Position", "Requested", "Invited", "Notes", "Order", "SentStatus", "SentPosition", "NoShowFlag", "Key", "OnDeck", "FormResponse", "Held"];
     return ctx.sync().then(function () {
       var names = sheets.items.map(function (w) { return w.name; });
       var front = names.indexOf("Waitlist Tool") >= 0 ? sheets.getItem("Waitlist Tool") : sheets.items[0];
@@ -1137,18 +1187,24 @@ document.addEventListener("submit", function (e) {
     if (oldPair && oldPair !== pr) p = p.then(function () { return call("editSection", oldPair, { Pair: "" }); });
     if (pr) p = p.then(function () { return call("editSection", pr, { Pair: sec }); });
     run(p.then(function () { if (!orig && ST.d.started) ST.sec = sec; }), orig ? "Section " + sec + " saved." : "Section " + sec + " added.");
+  } else if (kind === "addid") {
+    var as = f.dataset.sec, aid = v("id");
+    if (!/^\d{7}$/.test(aid)) return bad("The student ID is 7 digits.");
+    var asc = ST.d.secs.filter(function (x) { return x.sec === as; })[0] || {};
+    var hit = ST.d.reqs.filter(function (r) { return (r.sec === as || r.sec === asc.pair) && r.id === aid && (r.status === "Waiting" || r.status === "Invited"); })[0];
+    if (hit && hit.status === "Invited") return bad(hit.name + " (ID " + aid + ") is already invited.");
+    if (hit) { ST.flow.key = hit.key; ST.flow.askNew = null; ST.flow.step = "who"; ST.open = null; render(); window.scrollTo(0, 0); return; }
+    if (!ST.flow.askNew || ST.flow.askNew.id !== aid) { ST.flow.askNew = { id: aid }; render(); return; }
+    var an = v("name"), ae = v("email");
+    if (!an) return bad("Type the student's name.");
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(ae)) return bad("Type the student's email.");
+    ST.flow.newStudent = { name: an, id: aid, email: ae.toLowerCase(), sec: as }; ST.flow.askNew = null; ST.flow.step = "who"; ST.open = null; render(); window.scrollTo(0, 0);
   } else if (kind === "manual") {
     var s = f.dataset.sec, name = v("name"), id = v("id"), email = v("email");
     if (!name) return bad("Type the student's name.");
     if (!/^\d{7}$/.test(id)) return bad("The student ID is 7 digits.");
     if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) return bad("Type the student's email.");
-    if (ST.view === "flow" && ST.flow && ST.flow.kind === "seat") {
-      var same = ST.d.reqs.filter(function (r) { return r.sec === s && r.id === id && (r.status === "Waiting" || r.status === "Invited"); })[0];
-      if (same && same.status === "Invited") return bad(same.name + " (ID " + id + ") is already invited.");
-      if (same) { ST.form = null; ST.flow.key = same.key; ST.flow.step = "who"; render(); window.scrollTo(0, 0); toast(same.name + " is already on the waitlist, #" + (same.pos || "") + " in line.", false); return; }
-    }
     run(call("addStudents", s, [{ name: name, id: id, email: email.toLowerCase() }], "Added by you").then(function (r) { if (ST.paste[s]) ST.paste[s].manual = false; if (ST.form && ST.form.kind === "manual") ST.form = null;
-      if (ST.view === "flow" && ST.flow && ST.flow.kind === "seat" && r.added) ST.flow.pendingId = id;
       if (ST.view === "flow" && ST.flow && ST.flow.kind === "add") { ST.flow.step = "done"; ST.flow.msg = r.added ? name + " is on the " + s + " waitlist" : name + " was already on the list"; }
       return r; }),
       function (r) { return r.added ? name + " is on the " + s + " waitlist. Their email goes out within about 5 minutes." : name + " is already on the list for " + s + "."; });
@@ -1231,17 +1287,25 @@ ACTIONS.emailreset = function (el) {
 };
 ACTIONS.home = function () { ST.view = null; ST.flow = null; ST.open = null; ST.more = null; ST.form = null; ST.q = ""; render(); window.scrollTo(0, 0); };
 ACTIONS.flow = function (el) { if (el.getAttribute("aria-disabled") === "true") return; startFlow(el.dataset.k, el.dataset.key); if (el.dataset.manual) { ST.flow.manual = true; render(); } };
-ACTIONS.manualpick = function (el) { ST.form = { kind: "manual", sec: el.dataset.sec }; render(); };
 ACTIONS.fpick = function (el) {
   if (el.getAttribute("aria-disabled") === "true") return;
   if (el.dataset.k2) ST.flow.kind = el.dataset.k2;
   if (el.dataset.sec) ST.flow.sec = el.dataset.sec;
   if (el.dataset.key) { ST.flow.key = el.dataset.key; var r = findReq(el.dataset.key); if (r) ST.flow.sec = r.sec; }
-  else if (ST.flow.kind === "seat") ST.flow.key = null;
+  else if (ST.flow.kind === "seat") { ST.flow.key = null; ST.flow.newStudent = null; ST.flow.askNew = null; }
   ST.flow.picked = !!el.dataset.picked;
   ST.flow.step = el.dataset.step || null; ST.flow.undo = null; ST.open = null; render(); window.scrollTo(0, 0);
 };
-ACTIONS.finvite = function (el) { flowStatus(el.dataset.key, "Invited", "seat"); };
+ACTIONS.finvite = function (el) { flowInvite(el.dataset.key, false); };
+ACTIONS.fheld = function (el) { flowInvite(el.dataset.key, true); };
+ACTIONS.fnewinvite = function () {
+  var F = ST.flow, n = F.newStudent; ST.busy = true;
+  call("addStudents", F.sec, [{ name: n.name, id: n.id, email: n.email }], "Added by you", "Invited").then(function () { return load(); }).then(function () {
+    ST.busy = false; ST.open = null;
+    ST.flow = { kind: "seat", manual: true, step: "done", sec: F.sec, name: n.name, undo: null };
+    render(); window.scrollTo(0, 0);
+  }, function (e) { ST.busy = false; render(); toast("That didn't save: " + (e && e.message ? e.message : e), true); });
+};
 ACTIONS.fregistered = function (el) { flowStatus(el.dataset.key, "Enrolled", "registered"); };
 ACTIONS.fnoreg = function (el) { flowStatus(el.dataset.key, "Removed", "noreg"); };
 ACTIONS.foff = function (el) { flowStatus(el.dataset.key, "Removed", "off"); };
