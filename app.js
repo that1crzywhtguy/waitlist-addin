@@ -180,6 +180,16 @@ function dropBlankRows(ctx, tableName, keyCols) {
     }
   });
 }
+/* True while someone is typing or has unsaved changes in any box, so the 30-second refresh never wipes them. */
+function editing() {
+  var a = document.activeElement;
+  if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest("#app")) return true;
+  return [].some.call(document.querySelectorAll("#app input, #app textarea, #app select"), function (el) {
+    if (el.type === "checkbox" || el.type === "radio") return el.checked !== el.defaultChecked;
+    if (el.tagName === "SELECT") return [].some.call(el.options, function (o) { return o.selected !== o.defaultSelected; });
+    return el.value !== el.defaultValue;
+  });
+}
 function orderNow() { return Math.floor(Date.now() - Date.UTC(2026, 0, 1)); }
 function addStudents(sec, list, source) {
   return Excel.run(function (ctx) {
@@ -1306,7 +1316,7 @@ Office.onReady(function (info) {
       load().then(render).catch(function (e) { $("#app").innerHTML = '<div class="card"><p>The window couldn\'t reach the tracker: ' + esc(e.message || e) + '</p><button class="btn" data-act="refresh">Try again</button></div>'; });
     });
     setInterval(function () {
-      if (ST.busy || ST.open || ST.form || ST.more || ST.q || Object.keys(ST.paste).length || document.hidden) return;
+      if (ST.busy || ST.open || ST.form || ST.more || ST.q || Object.keys(ST.paste).length || document.hidden || editing()) return;
       load().then(render).catch(function () {});
     }, 30000);
     return;
@@ -1322,7 +1332,7 @@ Office.onReady(function (info) {
     if ((ST.d || ST.missing) && Office.context.requirements.isSetSupported("DialogApi", "1.2")) openWindow();
   }).catch(function (e) { $("#app").innerHTML = '<div class="card"><p>The panel couldn\'t read the tracker: ' + esc(e.message || e) + '</p><button class="btn" data-act="refresh">Try again</button></div>'; });
   setInterval(function () {
-    if (ST.busy || ST.open || ST.form || ST.more || ST.q || Object.keys(ST.paste).length || document.hidden) return;
+    if (ST.busy || ST.open || ST.form || ST.more || ST.q || Object.keys(ST.paste).length || document.hidden || editing()) return;
     load().then(render).catch(function () {});
   }, 30000);
 });
