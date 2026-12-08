@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Waitlist Tool: Setup Guide</title>
+<style>
+@font-face{font-family:"Barlow Condensed";font-weight:600;src:url(https://that1crzywhtguy.github.io/waitlist-addin/fonts/barlow-condensed-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;src:url(https://that1crzywhtguy.github.io/waitlist-addin/fonts/barlow-condensed-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Literata;font-weight:200 900;src:url(https://that1crzywhtguy.github.io/waitlist-addin/fonts/literata-latin-opsz-normal.woff2) format("woff2")}
+:root{--head:"Barlow Condensed","Arial Narrow",Arial,sans-serif;--body:Literata,Georgia,serif;
+ --bg:#0d0907;--card:#17110d;--raise:#221812;--edge:#35271d;--edge2:#4d3828;--edge3:#7a6248;--text:#f5ebd9;--muted:#c4b59e;--hot:#fd5a1e;--on-hot:#170a04;--ok:#6fdc97;--warn:#e8b04a;color-scheme:dark}
+:root[data-theme=paper]{--bg:#f5efe4;--card:#fffcf6;--raise:#efe6d6;--edge:#d9cbb5;--edge2:#b5a28a;--edge3:#8e7b62;--text:#1f160e;--muted:#5b4d3e;--hot:#d64200;--on-hot:#fff;--ok:#176a38;--warn:#8a5a00;color-scheme:light}
+:root[data-theme=dvc]{--bg:#f3f6f4;--card:#fff;--raise:#e8f0ea;--edge:#d0dcd3;--edge2:#a7bbad;--edge3:#6c8975;--text:#122219;--muted:#435649;--hot:#1b6b3a;--on-hot:#fff;--ok:#176a38;--warn:#8a5a00;color-scheme:light}
+:root[data-theme=dvcdark]{--bg:#0b1410;--card:#111e17;--raise:#182a20;--edge:#243a2d;--edge2:#36543f;--edge3:#5b7d66;--text:#e9f2ec;--muted:#b4c6ba;--hot:#3fa86a;--on-hot:#04120a;--ok:#6fdc97;--warn:#e8b04a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 var(--body);color:var(--text);background:var(--bg)}
+main{max-width:780px;margin:0 auto;padding:36px 22px 90px}
+h1,h2,h3{font-family:var(--head);font-weight:700;letter-spacing:.01em;line-height:1.1}
+h1{font-size:2.4rem;margin:0 0 .4rem} h2{font-size:1.45rem;margin:0}
+.lede{color:var(--muted);margin:0 0 1.6rem}
+.topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem}
+.themes{display:flex;gap:.35rem;flex-wrap:wrap}
+.themes button{border:1px solid var(--edge2);background:transparent;color:var(--muted);border-radius:999px;padding:.2rem .7rem;font:600 .85rem var(--head);cursor:pointer}
+.themes button[aria-pressed=true]{border-color:var(--hot);color:var(--text)}
+.step,.how{background:var(--card);border:1px solid var(--edge);border-radius:14px;padding:1.2rem 1.4rem;margin:0 0 1rem}
+.how{border-left:4px solid var(--hot)}
+.how h2{margin:0 0 .5rem}
+.step-head{display:flex;gap:.8rem;align-items:center;margin-bottom:.5rem}
+.step-head input{width:24px;height:24px;flex:none;accent-color:var(--hot)}
+.step.done{opacity:.72}.step.done h2{color:var(--ok)}
+.num{color:var(--hot)}
+ol,ul{padding-left:1.4rem;margin:.5rem 0} li{margin:.35rem 0}
+a{color:var(--text);text-decoration-color:var(--hot);text-underline-offset:3px}
+b{color:var(--text)}
+code{background:var(--raise);border:1px solid var(--edge2);border-radius:5px;padding:.05rem .35rem;font-size:.9em}
+.cpb,.mt{display:inline-flex;align-items:center;margin:0 0 0 .4rem;min-height:1.9rem;padding:0 .75rem;border-radius:8px;border:1px solid var(--edge3);background:transparent;color:var(--text);font:600 .92rem var(--head);cursor:pointer}
+.mt{background:var(--hot);border-color:var(--hot);color:var(--on-hot);margin:0 .4rem 0 0;min-height:2.2rem;font-size:1rem}
+.note{background:var(--raise);border-left:3px solid var(--warn);padding:.7rem .9rem;border-radius:8px;margin:.8rem 0;font-size:.95rem}
+i{color:var(--muted)}
+:focus-visible{outline:2px solid #74adff;outline-offset:2px}
+</style></head><body><main><div class="topbar"><h1>Waitlist Tool: Setup Guide</h1><div class="themes" role="group" aria-label="Look"><button data-t="">Ember dark</button><button data-t="paper">Ember light</button><button data-t="dvcdark">DVC dark</button><button data-t="dvc">DVC light</button></div></div>
+<p class="lede">About 15 minutes, once. Check off each step as you go; this page remembers where you are.</p>
+
+<section class="how"><h2>How it works</h2>
+<p>Students ask for a seat with your <b>Microsoft Form</b>. The <b>Waitlist Tool</b> runs inside a tracker file in your OneDrive: it sets up each term, shows who's next when a seat opens, and keeps everything in order. Two <b>Power Automate flows</b> send the emails to your students. After setup, you only ever open the Waitlist Tool.</p>
+</section>
+
+<section class="step" data-step="1"><div class="step-head"><input type="checkbox" aria-label="Step 1 done"><h2><span class="num">1.</span> Make your copy of the Add Request form</h2></div>
+<ol>
+<li>Open the form template: <a id="tplLink" href="https://forms.cloud.microsoft/Pages/ShareFormPage.aspx?id=SmlUw-XMn0iyo6Kp0m4MP-3gh2j-gTRKvk3DHKrSKmdUQlUzVlZBRzBMTkRLQlVTSVdPQzg4T1M5MS4u&amp;sharetoken=aciAUms56Wpa9fU5FJDO" target="_blank" rel="noopener">Add Request form template</a>, then click <b>Duplicate it</b>. Sign in with your 4CD account if asked.</li>
+<li>Click the title and change it to your name, for example <i>Add Request: Prof. Lee</i>.</li>
+<li>Don't change, add or reorder the questions. The tool reads them in order.</li>
+<li>Leave the choices in the <b>Which class?</b> question for now. In step 3 the Waitlist Tool gives you your class list to paste in.</li>
+<li>Click <b>Collect responses</b>, then <b>Copy link</b>. Keep it handy; the Waitlist Tool asks for it in step 3.</li>
+</ol>
+</section>
+
+<section class="step" data-step="2"><div class="step-head"><input type="checkbox" aria-label="Step 2 done"><h2><span class="num">2.</span> Make your tracker file</h2></div>
+<ol>
+<li>Go to <a href="https://www.office.com/launch/onedrive" target="_blank" rel="noopener">OneDrive</a> (your 4CD account) and open <b>My files</b>.</li>
+<li>Click <b>+ Create or upload</b>, then <b>Folder</b>. Name it <code class="cp">Waitlist Tracker</code> and click <b>Create</b>.</li>
+<li>Open that folder. Click <b>+ Create or upload</b>, then <b>Excel workbook</b>. A blank workbook opens.</li>
+<li>At the top left, click the file name (it says <b>Book</b>) and change it to <code class="cp">Waitlist Tracker</code>. Press Enter.</li>
+</ol>
+<div class="note">Both names must be exactly <b>Waitlist Tracker</b>. That's how the email flows find your file. The Waitlist Tool checks this for you in the next step.</div>
+</section>
+
+<section class="step" data-step="3"><div class="step-head"><input type="checkbox" aria-label="Step 3 done"><h2><span class="num">3.</span> Add the Waitlist Tool and set up</h2></div>
+<ol>
+<li><button type="button" id="dlAddin" class="mt">Download the Waitlist Tool file</button> It saves as <code>Waitlist Tool.xml</code>.</li>
+<li>In your blank <b>Waitlist Tracker</b> workbook, on the <b>Home</b> tab, click <b>Add-ins</b>, then <b>Advanced…</b>.</li>
+<li>Click <b>Upload My Add-in</b> at the top right, then <b>Browse…</b>. Pick <code>Waitlist Tool.xml</code> and click <b>Upload</b>.</li>
+<li>A box says <b>Waitlist Tool loaded successfully</b>. Close it with the X.</li>
+<li>Click the new <b>Waitlist</b> tab at the top of Excel (next to <b>Home</b>), then click <b>Waitlist Tool</b>.</li>
+<li>The Waitlist Tool opens. Follow it: your details (paste the form link from step 1), a look, your sections, each section's InSite waitlist, then <b>Start the term</b>. On the sections step, the tool shows <b>Your form's class list</b>: copy it into your form's <b>Which class?</b> question the way it says.</li>
+</ol>
+<p><i>You should see:</i> after this, the tool opens by itself whenever you open your tracker.</p>
+<div class="note">Excel keeps the tool in this browser. If you switch browsers or clear your browser's data, do steps 3.1 to 3.5 again.</div>
+</section>
+
+<section class="step" data-step="4"><div class="step-head"><input type="checkbox" aria-label="Step 4 done"><h2><span class="num">4.</span> Install the email flows</h2></div>
+<ol>
+<li>Go to <a href="https://make.powerautomate.com" target="_blank" rel="noopener">make.powerautomate.com</a> and sign in with your 4CD account.</li>
+<li>First, make your five connections. Open <a href="https://make.powerautomate.com/connections" target="_blank" rel="noopener">Connections</a>. For each name below, click <b>+ New connection</b>, search for it, click the one with this <b>exact</b> name, then click <b>Create</b>. Sign in with your 4CD account if asked.
+<ul><li><b>Excel Online (Business)</b>. Not "Excel Online (OneDrive)," which asks for admin approval.</li>
+<li><b>Power Automate Management</b></li>
+<li><b>Microsoft Forms</b></li>
+<li><b>Office 365 Outlook</b>. Not "Outlook.com."</li>
+<li><b>Office 365 Users</b></li></ul></li>
+<li>On the left, click <b>My flows</b>. At the top, click <b>Import</b>, then <b>Import Package (Legacy)</b>.</li>
+<li>Click <b>Upload</b> and pick <code>Waitlist Tool.zip</code>. Don't have it? <a class="mt" href="https://that1crzywhtguy.github.io/waitlist-addin/Waitlist%20Tool.zip" download>Download Waitlist Tool.zip</a></li>
+<li>Under <b>Related resources</b>, for each of the five rows: click the wrench in the <b>Action</b> column, pick your account, and click <b>Save</b>. If your account isn't listed, click <b>Refresh list</b>. Each row keeps a gray X until you import. That's normal.</li>
+<li>Leave the two flows on <b>Create as new</b>. Click <b>Import</b>. Each gray X turns into a green check mark when it's done.</li>
+</ol>
+</section>
+
+<section class="step" data-step="5"><div class="step-head"><input type="checkbox" aria-label="Step 5 done"><h2><span class="num">5.</span> Turn both flows on</h2></div>
+<ol>
+<li>In Power Automate, click <b>My flows</b> on the left, then click <b>Waitlist Engine</b>.</li>
+<li>A yellow bar says there's a potential problem with this flow. That's expected before the flow is on.</li>
+<li>Click <b>Turn on</b> at the top, once. Nothing seems to happen for a few seconds. Don't click again: it's a switch, and a second click turns it back off.</li>
+<li>After a few seconds, <b>Status</b> says <b>On</b> and the button says <b>Turn off</b>. That means it worked.</li>
+<li>Repeat steps 5.1 to 5.4 for <b>Waitlist Daily check</b>.</li>
+</ol>
+</section>
+
+<section class="step" data-step="6"><div class="step-head"><input type="checkbox" aria-label="Step 6 done"><h2><span class="num">6.</span> Test it</h2></div>
+<p>Each result takes up to 5 minutes, since the Engine checks every 5 minutes.</p>
+<ol>
+<li><b>See what students get.</b> Email yourself with the subject <code class="cp">WL# preview</code>.<br><i>You should get:</i> ten emails, one for each email students can get, filled in with a sample student.</li>
+<li><b>Try it as a student.</b> Fill out your own form with one of your section numbers and any 7-digit student ID.<br><i>You should get:</i> <b>You're on my list for …</b>, and in the Waitlist Tool you're at the end of that section's line.</li>
+<li><b>Take yourself off.</b> In the Waitlist Tool, choose <b>Take a student off the list</b>, pick yourself, and confirm.<br><i>You should get:</i> the "about your spot" email.</li>
+<li><b>Print your door sign.</b> In the Waitlist Tool, choose <b>Door sign</b>.</li>
+</ol>
+</section>
+
+<section class="step"><h2>After setup</h2>
+<ul><li>Open your tracker. The Waitlist Tool opens and asks <b>What happened?</b> Pick the answer and follow the page.</li>
+<li>Each new term: in the tool, choose <b>Start a new term</b>.</li>
+<li>If something goes wrong, you get an email titled <b>Waitlist tool problem</b> with what failed and what to do.</li>
+<li>Don't rename or move the tracker.</li>
+<li>No <b>Waitlist</b> tab in Excel? Do steps 3.1 to 3.5 again in this browser.</li></ul>
+</section></main><script>
+(function(){ let t=""; try{ t=localStorage.getItem("wl2_theme")||""; }catch(e){}
+  function set(v){ if(v) document.documentElement.setAttribute("data-theme",v); else document.documentElement.removeAttribute("data-theme");
+    document.querySelectorAll(".themes button").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.t===v))); try{ localStorage.setItem("wl2_theme",v); }catch(e){} }
+  document.querySelectorAll(".themes button").forEach(b=>b.addEventListener("click",()=>set(b.dataset.t))); set(t); })();
+const MANIFEST = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<OfficeApp xmlns=\"http://schemas.microsoft.com/office/appforoffice/1.1\"\n           xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n           xmlns:bt=\"http://schemas.microsoft.com/office/officeappbasictypes/1.0\"\n           xmlns:ov=\"http://schemas.microsoft.com/office/taskpaneappversionoverrides\"\n           xsi:type=\"TaskPaneApp\">\n  <Id>93643ce4-da07-443f-b5b0-14961ec1d1ea<\/Id>\n  <Version>1.2.0.0<\/Version>\n  <ProviderName>Sterling Farrance<\/ProviderName>\n  <DefaultLocale>en-US<\/DefaultLocale>\n  <DisplayName DefaultValue=\"Waitlist Tool\"/>\n  <Description DefaultValue=\"Guided waitlist and add-request tool for the add period.\"/>\n  <IconUrl DefaultValue=\"https://that1crzywhtguy.github.io/waitlist-addin/icon-32.png\"/>\n  <HighResolutionIconUrl DefaultValue=\"https://that1crzywhtguy.github.io/waitlist-addin/icon-64.png\"/>\n  <SupportUrl DefaultValue=\"https://that1crzywhtguy.github.io/waitlist-addin/\"/>\n  <AppDomains>\n    <AppDomain>https://that1crzywhtguy.github.io<\/AppDomain>\n    <AppDomain>https://selfservice.4cd.edu<\/AppDomain>\n  <\/AppDomains>\n  <Hosts>\n    <Host Name=\"Workbook\"/>\n  <\/Hosts>\n  <DefaultSettings>\n    <SourceLocation DefaultValue=\"https://that1crzywhtguy.github.io/waitlist-addin/taskpane.html\"/>\n  <\/DefaultSettings>\n  <Permissions>ReadWriteDocument<\/Permissions>\n  <VersionOverrides xmlns=\"http://schemas.microsoft.com/office/taskpaneappversionoverrides\" xsi:type=\"VersionOverridesV1_0\">\n    <Hosts>\n      <Host xsi:type=\"Workbook\">\n        <DesktopFormFactor>\n          <FunctionFile resid=\"Taskpane.Url\"/>\n          <ExtensionPoint xsi:type=\"PrimaryCommandSurface\">\n            <OfficeTab id=\"TabHome\">\n              <Group id=\"WaitlistGroup\">\n                <Label resid=\"Group.Label\"/>\n                <Icon>\n                  <bt:Image size=\"16\" resid=\"Icon.16\"/>\n                  <bt:Image size=\"32\" resid=\"Icon.32\"/>\n                  <bt:Image size=\"80\" resid=\"Icon.80\"/>\n                <\/Icon>\n                <Control xsi:type=\"Button\" id=\"OpenWaitlistTool\">\n                  <Label resid=\"Button.Label\"/>\n                  <Supertip>\n                    <Title resid=\"Button.Label\"/>\n                    <Description resid=\"Button.Tip\"/>\n                  <\/Supertip>\n                  <Icon>\n                    <bt:Image size=\"16\" resid=\"Icon.16\"/>\n                    <bt:Image size=\"32\" resid=\"Icon.32\"/>\n                    <bt:Image size=\"80\" resid=\"Icon.80\"/>\n                  <\/Icon>\n                  <Action xsi:type=\"ShowTaskpane\">\n                    <TaskpaneId>Office.AutoShowTaskpaneWithDocument<\/TaskpaneId>\n                    <SourceLocation resid=\"Taskpane.Url\"/>\n                  <\/Action>\n                <\/Control>\n              <\/Group>\n            <\/OfficeTab>\n            <CustomTab id=\"WaitlistTab\">\n              <Group id=\"WaitlistTabGroup\">\n                <Label resid=\"Group.Label\"/>\n                <Icon>\n                  <bt:Image size=\"16\" resid=\"Icon.16\"/>\n                  <bt:Image size=\"32\" resid=\"Icon.32\"/>\n                  <bt:Image size=\"80\" resid=\"Icon.80\"/>\n                <\/Icon>\n                <Control xsi:type=\"Button\" id=\"OpenWaitlistToolTab\">\n                  <Label resid=\"Button.Label\"/>\n                  <Supertip>\n                    <Title resid=\"Button.Label\"/>\n                    <Description resid=\"Button.Tip\"/>\n                  <\/Supertip>\n                  <Icon>\n                    <bt:Image size=\"16\" resid=\"Icon.16\"/>\n                    <bt:Image size=\"32\" resid=\"Icon.32\"/>\n                    <bt:Image size=\"80\" resid=\"Icon.80\"/>\n                  <\/Icon>\n                  <Action xsi:type=\"ShowTaskpane\">\n                    <TaskpaneId>Office.AutoShowTaskpaneWithDocument<\/TaskpaneId>\n                    <SourceLocation resid=\"Taskpane.Url\"/>\n                  <\/Action>\n                <\/Control>\n              <\/Group>\n              <Label resid=\"Tab.Label\"/>\n              <InsertAfter>TabHome<\/InsertAfter>\n            <\/CustomTab>\n          <\/ExtensionPoint>\n        <\/DesktopFormFactor>\n      <\/Host>\n    <\/Hosts>\n    <Resources>\n      <bt:Images>\n        <bt:Image id=\"Icon.16\" DefaultValue=\"https://that1crzywhtguy.github.io/waitlist-addin/icon-16.png\"/>\n        <bt:Image id=\"Icon.32\" DefaultValue=\"https://that1crzywhtguy.github.io/waitlist-addin/icon-32.png\"/>\n        <bt:Image id=\"Icon.80\" DefaultValue=\"https://that1crzywhtguy.github.io/waitlist-addin/icon-80.png\"/>\n      <\/bt:Images>\n      <bt:Urls>\n        <bt:Url id=\"Taskpane.Url\" DefaultValue=\"https://that1crzywhtguy.github.io/waitlist-addin/taskpane.html\"/>\n      <\/bt:Urls>\n      <bt:ShortStrings>\n        <bt:String id=\"Group.Label\" DefaultValue=\"Waitlist\"/>\n        <bt:String id=\"Tab.Label\" DefaultValue=\"Waitlist\"/>\n        <bt:String id=\"Button.Label\" DefaultValue=\"Waitlist Tool\"/>\n      <\/bt:ShortStrings>\n      <bt:LongStrings>\n        <bt:String id=\"Button.Tip\" DefaultValue=\"Open the Waitlist Tool panel: set up your sections and run the add period.\"/>\n      <\/bt:LongStrings>\n    <\/Resources>\n  <\/VersionOverrides>\n<\/OfficeApp>\n";
+const store = { get(k){ try { return localStorage.getItem("wl2_"+k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem("wl2_"+k, v); } catch(e){} } };
+document.querySelectorAll(".step[data-step]").forEach(s => {
+  const cb = s.querySelector("input[type=checkbox]"), k = "step"+s.dataset.step;
+  if (store.get(k) === "1") { cb.checked = true; s.classList.add("done"); }
+  cb.addEventListener("change", () => { s.classList.toggle("done", cb.checked); store.set(k, cb.checked ? "1" : "0"); });
+});
+document.getElementById("dlAddin").addEventListener("click", () => {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([MANIFEST], {type: "text/xml"})); a.download = "Waitlist Tool.xml";
+  document.body.appendChild(a); a.click(); a.remove();
+});
+document.querySelectorAll("code.cp").forEach(c => {
+  const b = document.createElement("button"); b.type = "button"; b.className = "cpb"; b.textContent = "Copy"; b.setAttribute("aria-label", "Copy " + c.textContent);
+  b.onclick = async () => { try { await navigator.clipboard.writeText(c.textContent); } catch(e) { const t = document.createElement("textarea"); t.value = c.textContent; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+    b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy", 1500); };
+  c.after(b);
+});
+</script></body></html>
