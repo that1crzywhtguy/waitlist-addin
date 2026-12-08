@@ -68,6 +68,7 @@ function readRaw() {
         names.forEach(function (n, k) { out[n] = { cols: parts[k].h.values[0], rows: tableObjects(parts[k].h.values[0], parts[k].b.values) }; });
         out.noWaitlist = docSetting("wl.noWaitlist") || [];
         out.theme = docSetting("wl.theme") || "";
+        out.formListDone = !!docSetting("wl.formListDone");
         out.url = fileUrl();
         var sIdx = names.indexOf("Sections"), need = ["Details", "Pair"].filter(function (c) { return out.Sections.cols.indexOf(c) < 0; });
         need.forEach(function (c) { tbs[sIdx].columns.add(null, null, c); out.Sections.cols.push(c); out.Sections.rows.forEach(function (r) { r[c] = ""; }); });
@@ -109,7 +110,7 @@ function applyRaw(raw) {
         requested: toDate(r.Requested), status: str(r.Status), pos: r.Position === "" ? null : Number(r.Position), order: Number(r.Order) || 0,
         invited: toDate(r.Invited), sent: str(r.SentStatus), notes: str(r.Notes) };
     });
-    ST.d = { set: set, secs: secs, reqs: reqs, hours: parseInt(set.InviteWindowHours, 10) || 24, started: str(set.TermStarted), noWaitlist: raw.noWaitlist || [], theme: raw.theme || "", url: raw.url || "",
+    ST.d = { set: set, secs: secs, reqs: reqs, hours: parseInt(set.InviteWindowHours, 10) || 24, started: str(set.TermStarted), noWaitlist: raw.noWaitlist || [], theme: raw.theme || "", url: raw.url || "", formListDone: !!raw.formListDone,
       emails: raw.Emails ? raw.Emails.rows.map(function (r) { return { key: str(r.Key), subject: r.Subject == null ? "" : String(r.Subject), message: r.Message == null ? "" : String(r.Message) }; }) : null };
     applyTheme(ST.d.theme);
     ST.fresh = new Date();
@@ -234,7 +235,7 @@ function clearTerm() {
       .then(function () { return wipe("Sections", {}); })
       .then(function () { return setSetting(ctx, "TermStarted", ""); })
       .then(function () { return ctx.sync(); });
-  }).then(function () { docSetting("wl.noWaitlist", []); });
+  }).then(function () { docSetting("wl.noWaitlist", []); docSetting("wl.formListDone", false); });
 }
 function showSheet(name) {
   return Excel.run(function (ctx) { var w = ctx.workbook.worksheets.getItem(name); w.visibility = "Visible"; w.activate(); return ctx.sync(); });
@@ -262,9 +263,10 @@ function applyTheme(t) {
   var map = { "dvc": "dvc", "dvc-dark": "dvcdark", "ember-light": "paper" };
   if (map[t]) document.documentElement.setAttribute("data-theme", map[t]); else document.documentElement.removeAttribute("data-theme");
 }
+function setFormListDone(v) { docSetting("wl.formListDone", !!v); return Promise.resolve(); }
 function setNoWaitlist(a) { docSetting("wl.noWaitlist", a); return Promise.resolve(); }
 var BACK = { createTracker: function (d) { return createTracker(d); }, saveEmails: function (l) { return saveEmails(l); }, readRaw: readRaw, updateRequest: updateRequest, addStudents: addStudents, addSection: addSection, editSection: editSection,
-  saveSettings: saveSettings, clearTerm: clearTerm, showSheet: showSheet, setTermStarted: setTermStarted, setNoWaitlist: setNoWaitlist, setTheme: setTheme };
+  saveSettings: saveSettings, clearTerm: clearTerm, showSheet: showSheet, setTermStarted: setTermStarted, setNoWaitlist: setNoWaitlist, setTheme: setTheme, setFormListDone: setFormListDone };
 /* In the big window, every read and write goes through the panel, which owns the tracker. */
 var RPC = { seq: 0, wait: {} };
 function rpc(fn, args) {
@@ -362,15 +364,16 @@ function viewNotTracker() {
 function setupStep() {
   if (ST.step) return ST.step;
   if (!ST.d.secs.length) return 1;
-  if (!ST.d.secs.every(function (s) { return waitlistDone(s.sec); })) return 2;
-  return 3;
+  if (!formOk(str(ST.d.set.AddFormLink)) || !ST.d.formListDone) return 2;
+  if (!ST.d.secs.every(function (s) { return waitlistDone(s.sec); })) return 3;
+  return 4;
 }
 function viewSetup() {
   if (!ST.step) ST.step = setupStep();
   var s = ST.step;
-  var bars = [1, 2, 3].map(function (n) { return '<span class="' + (n === s ? "on" : n < s ? "done" : "") + '"></span>'; }).join("");
-  var body = s === 1 ? stepSections() : s === 2 ? stepWaitlists() : stepStart();
-  return '<div class="setupwrap">' + header("Set up this term", "Step " + s + " of 3") + '<div class="steps" aria-hidden="true">' + bars + "</div>" + body + "</div>";
+  var bars = [1, 2, 3, 4].map(function (n) { return '<span class="' + (n === s ? "on" : n < s ? "done" : "") + '"></span>'; }).join("");
+  var body = s === 1 ? stepSections() : s === 2 ? stepForm() : s === 3 ? stepWaitlists() : stepStart();
+  return '<div class="setupwrap">' + header("Set up this term", "Step " + s + " of 4") + '<div class="steps" aria-hidden="true">' + bars + "</div>" + body + "</div>";
 }
 function sectionForm(prefill) {
   prefill = prefill || {};
@@ -405,8 +408,8 @@ function stepSections(maint) {
   var form = ST.form && ST.form.kind === "section" ? sectionForm(ST.form.pre) : "";
   return '<div class="card"><h2>Your sections</h2><p class="muted small">Add each section that uses the waitlist, one at a time.</p>' + list +
     (form ? "" : '<div class="row" style="margin-top:.6rem"><button class="btn' + (secs.length ? "" : " pri") + '" data-act="newsec">Add a section</button></div>') + "</div>" + form +
-    (secs.length ? formListCard() : "") +
-    (maint ? "" : '<div class="row end"><button class="btn pri" data-act="step" data-n="2"' + (secs.length ? "" : " disabled") + ">Next: add the InSite waitlists</button></div>");
+    (maint && secs.length ? formListCard() : "") +
+    (maint ? "" : '<div class="row end"><button class="btn pri" data-act="step" data-n="2"' + (secs.length ? "" : " disabled") + ">Next: your form</button></div>");
 }
 function formListCard() {
   return '<div class="card"><h3>Your form\'s class list</h3><p class="small muted">Students pick their class from a list on your form, so they don\'t need to know a section number. Update the list when your sections change:</p>' +
@@ -443,6 +446,33 @@ function manualForm(sec) {
     '<p class="err" data-err></p><div class="row"><button class="btn pri" type="submit">Add to the list</button></div>' +
     '<p class="small muted">They go after the students already on the list. Add them in InSite order.</p></form>';
 }
+var FORM_TEMPLATE = "https://forms.cloud.microsoft/Pages/ShareFormPage.aspx?id=SmlUw-XMn0iyo6Kp0m4MP-3gh2j-gTRKvk3DHKrSKmdUQlUzVlZBRzBMTkRLQlVTSVdPQzg4T1M5MS4u&sharetoken=aciAUms56Wpa9fU5FJDO";
+function formEditLink(u) { var m = String(u || "").match(/[?&]id=([^&]+)/); return m ? "https://forms.office.com/Pages/DesignPageV2.aspx?subpage=design&id=" + m[1] : "https://forms.office.com"; }
+function stepForm() {
+  var link = str(ST.d.set.AddFormLink), have = formOk(link), done = ST.d.formListDone;
+  var copyBtn = '<div class="formbox"><pre class="formlist">' + esc(formList()) + '</pre><button class="btn sm" data-act="copy" data-text="' + esc(formList()) + '">Copy the class list</button></div>';
+  var body = have ?
+    '<div class="card"><h2>Update your form\'s class list</h2><p class="muted small">Students pick their class from a list on your form. Put this term\'s sections in it.</p>' +
+    stepsHtml([
+      "Click <b>Copy the class list</b>." + copyBtn,
+      'Open your form. <div><a class="btn sm" href="' + esc(formEditLink(link)) + '" target="_blank" rel="noopener">Open my form in Forms ↗</a></div>',
+      "Click the <b>Which class?</b> question. Delete last term's choices (the trash can next to each one).",
+      "Click in the empty first choice and paste (Ctrl+V). Forms makes one choice per line. It saves by itself.",
+      "Come back here."]) +
+    '<label class="check"><input type="checkbox" data-formdone="1"' + (done ? " checked" : "") + "> I pasted this term\'s class list into my form</label></div>" :
+    '<div class="card"><h2>Make your Add Request form</h2><p class="muted small">Students use this form to ask for a seat. You make it once; after that, you only update its class list each term.</p>' +
+    stepsHtml([
+      'Open the template and click <b>Duplicate it</b>. Sign in with your 4CD account if asked. <div><a class="btn sm" href="' + FORM_TEMPLATE + '" target="_blank" rel="noopener">Open the form template ↗</a></div>',
+      "Rename it: click the big title below the picture. The name turns blue. Type your own, like <i>Add Request: Prof. Lee</i>, then press <b>Tab</b>.",
+      "Click <b>Copy the class list</b>." + copyBtn,
+      "In the form, click the <b>Which class?</b> question. Delete the placeholder choice (the trash can next to it). Click in the empty choice and paste (Ctrl+V). Forms makes one choice per line.",
+      "Don't change the other questions. Click <b>Collect responses</b>, then <b>Copy link</b>, and paste it here:" +
+        '<form data-form="formlink" class="row" style="margin-top:.5rem;align-items:flex-start"><input type="text" name="link" placeholder="https://forms.cloud.microsoft/..." style="flex:1;min-width:14rem"><button class="btn pri sm" type="submit">Save the link</button><p class="err" data-err style="width:100%"></p></form>'
+    ]) + "</div>";
+  var ok = have && (done || !have);
+  return body + '<div class="row" style="justify-content:space-between"><button class="btn" data-act="step" data-n="1">Back</button><button class="btn pri" data-act="step" data-n="3"' + (have && done ? "" : " disabled") + ">Next: add the InSite waitlists</button></div>" +
+    (have && !done ? '<p class="small muted" style="margin-top:.5rem">Next turns on when you check the box.</p>' : "");
+}
 function stepWaitlists() {
   var cards = ST.d.secs.map(function (s) {
     var n = insiteCount(s.sec), none = noWaitlist().indexOf(s.sec) >= 0, open = !!ST.paste[s.sec];
@@ -454,7 +484,7 @@ function stepWaitlists() {
   }).join("");
   var ready = ST.d.secs.every(function (s) { return waitlistDone(s.sec); });
   return '<p class="muted small" style="margin-bottom:.8rem">One section at a time. The InSite waitlist sets the order: these students come first, then anyone who asks through your form.</p>' + cards +
-    '<div class="row" style="justify-content:space-between"><button class="btn" data-act="step" data-n="1">Back</button><button class="btn pri" data-act="step" data-n="3"' + (ready ? "" : " disabled") + ">Next: start the term</button></div>" +
+    '<div class="row" style="justify-content:space-between"><button class="btn" data-act="step" data-n="2">Back</button><button class="btn pri" data-act="step" data-n="4"' + (ready ? "" : " disabled") + ">Next: start the term</button></div>" +
     (ready ? "" : '<p class="small muted" style="margin-top:.5rem">Next turns on when every section has its InSite waitlist, or is marked as having no one waiting.</p>');
 }
 function stepStart() {
@@ -465,7 +495,7 @@ function stepStart() {
   return '<div class="card"><h2>Ready for the add period</h2><ul class="list">' + lines + "</ul>" +
     (noLast ? '<p class="err">' + plural(noLast, "section") + " has no last day to add. Without one, the section never closes. Go back to step 1 to set it.</p>" : "") +
     '<p class="small muted">After you start, this panel shows each section\'s line. When a seat opens, it tells you who\'s next.</p>' +
-    '<div class="row" style="justify-content:space-between"><button class="btn" data-act="step" data-n="2">Back</button><button class="btn pri" data-act="start"' + tip("Turns on the add-period screen. Nothing is emailed when you start; InSite students already got their place in line.") + '>Start the term</button></div></div>';
+    '<div class="row" style="justify-content:space-between"><button class="btn" data-act="step" data-n="3">Back</button><button class="btn pri" data-act="start"' + tip("Turns on the add-period screen. Nothing is emailed when you start; InSite students already got their place in line.") + '>Start the term</button></div></div>';
 }
 
 /* ----- main ----- */
@@ -783,7 +813,7 @@ function viewCreate() {
   return '<div class="setupwrap">' + header("Welcome to the Waitlist Tool", "First, it sets up this file as your tracker. About 2 minutes.") + loc +
     '<form class="card" data-form="create"><h2>About you</h2><p class="muted small">Students see these in their emails. You can change any of them later in <b>Your details</b>.</p>' +
     f("TeacherName", "Your name as students see it", "", "For example: Prof. Lee") +
-    f("AddFormLink", "Your Add Request form link", "", "In Microsoft Forms, open your form, click <b>Collect responses</b>, then <b>Copy link</b>. Paste it here.") +
+
     f("Signature", "Your email signature", "", "Best,\nJordan Lee\nAdjunct Professor, English\nDiablo Valley College", "area") +
     '<span class="hint" style="margin:-.4rem 0 .7rem">Plain text. It ends every email students get.</span>' +
     f("InviteWindowHours", "Hours an invited student has to register", "24", "Most teachers use 24.", "number") +
@@ -1019,6 +1049,7 @@ document.addEventListener("input", function (e) {
 });
 document.addEventListener("change", function (e) {
   var t = e.target;
+  if (t.dataset.formdone) { run(call("setFormListDone", t.checked)); return; }
   if (t.dataset.email) {
     var row = ST.paste[t.dataset.sec].rows[+t.dataset.email], v = t.value.trim();
     if (/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v)) { row.email = v.toLowerCase(); render(); }
@@ -1054,16 +1085,20 @@ document.addEventListener("submit", function (e) {
   } else if (kind === "create") {
     var name = v("TeacherName"), link = v("AddFormLink"), hrs0 = v("InviteWindowHours");
     if (!name) return bad("Type your name as students see it.");
-    if (!formOk(link)) return bad("Paste your form link. It starts with https://forms. and has id= in it. Use the link from Collect responses.");
+
     if (!/^\d+$/.test(hrs0) || +hrs0 < 1) return bad("Hours must be a whole number, like 24.");
     if (!locationOk(ST.missing.url) && !(f.elements.anyway && f.elements.anyway.checked)) return bad("This file isn't Waitlist Tracker.xlsx in the Waitlist Tracker folder. Follow the steps in the box above, or check Set it up in this file anyway.");
-    run(call("createTracker", { TeacherName: name, AddFormLink: link, InviteWindowHours: +hrs0, Signature: f.elements.Signature.value, FinalNote: v("FinalNote") })
+    run(call("createTracker", { TeacherName: name, AddFormLink: "", InviteWindowHours: +hrs0, Signature: f.elements.Signature.value, FinalNote: v("FinalNote") })
       .then(function () { ST.view = null; ST.step = 1; }), "Your tracker is set up.");
   } else if (kind === "emails") {
     var list = EMAIL_DEFAULTS.map(function (e) { return { key: e.key, when: e.when, subject: f.elements["s-" + e.key].value.trim(), message: f.elements["m-" + e.key].value.replace(/\r/g, "").trim() }; });
     var empty = list.filter(function (e) { return !e.subject || !e.message; })[0];
     if (empty) return bad("Each email needs a subject and a message. Use Put back the original wording if you're not sure.");
     run(call("saveEmails", list).then(function () { ST.view = null; }), "The student emails are saved. New emails use the new wording.");
+  } else if (kind === "formlink") {
+    var fl = v("link");
+    if (!formOk(fl)) return bad("That doesn't look like the full form link. It starts with https://forms. and has id= in it. Use Collect responses, then Copy link.");
+    run(call("saveSettings", { AddFormLink: fl }).then(function () { return call("setFormListDone", true); }), "Your form link is saved.");
   } else if (kind === "student") {
     var key = f.dataset.key, nm = v("Name"), sid = v("StudentID"), em = v("Email");
     if (!nm) return bad("The name can't be blank.");
