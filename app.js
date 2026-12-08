@@ -381,11 +381,47 @@ function sectionForm(prefill) {
     (prefill.sec ? '<input type="hidden" name="orig" value="' + esc(prefill.sec) + '">' :
       '<div class="field"><label for="f-sec">Section number</label><input id="f-sec" name="sec" type="text" inputmode="numeric" autocomplete="off" autofocus placeholder="2982"><span class="hint">The number InSite shows for the section.</span></div>') +
     '<div class="field"><label for="f-course">Course</label><input id="f-course" name="course" type="text" value="' + esc(prefill.course || "") + '" placeholder="ENGL C1001"' + (prefill.sec ? " autofocus" : "") + "></div>" +
-    '<div class="field"><label for="f-det">What students see</label><input id="f-det" name="details" type="text" value="' + esc(prefill.details || "") + '" placeholder="In person, M/W 9:35"><span class="hint">How it\'s taught and when, so students can pick the right class on your form. For example: Online, or In person, Tu/Th 11:10.</span></div>' +
+    whenFields(prefill.details || "") +
     pairField(prefill) +
     '<div class="field"><label for="f-last">Last day to add</label><input id="f-last" name="last" type="date" value="' + (prefill.last ? isoDate(prefill.last) : "") + '"><span class="hint">After this day, students still waiting get your final email and the section closes.</span></div>' +
     '<p class="err" data-err></p><div class="row"><button class="btn pri" type="submit">' + (prefill.sec ? "Save changes" : "Add section") + '</button><button class="btn" type="button" data-act="cancelform">Cancel</button></div></form>';
 }
+var MODES = ["In person", "Online, live on Zoom", "Hybrid", "Online, no set meeting times"];
+var DAYS = ["M", "Tu", "W", "Th", "F", "Sa"];
+function parseWhen(d) {
+  d = String(d || ""); var out = { cr: "", mode: "", days: [], h: "", m: "", ap: "" };
+  var cm = d.match(/^(Credit|Noncredit),\s*/i); if (cm) { out.cr = cm[1][0].toUpperCase() + cm[1].slice(1).toLowerCase(); d = d.slice(cm[0].length); }
+  MODES.slice().sort(function (a, b) { return b.length - a.length; }).some(function (m) { if (d.toLowerCase().indexOf(m.toLowerCase()) === 0) { out.mode = m; return true; } });
+  if (!out.mode && /^online$/i.test(d.trim())) out.mode = "Online, no set meeting times";
+  var dm = d.match(/,\s*([A-Za-z\/]+)\s+(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+  if (dm) { out.days = dm[1].split("/").filter(function (x) { return DAYS.indexOf(x) >= 0; }); out.h = String(+dm[2]); out.m = dm[3]; out.ap = (dm[4] || "").toUpperCase(); }
+  return out;
+}
+function composeWhen(f) {
+  var mode = f.elements.mode ? f.elements.mode.value : ""; if (!mode) return "";
+  var cr = f.elements.cr && f.elements.cr.value ? f.elements.cr.value + ", " : "";
+  if (mode === "Online, no set meeting times") return cr + "Online";
+  var days = DAYS.filter(function (d) { var c = f.querySelector('[name="day"][value="' + d + '"]'); return c && c.checked; });
+  var h = f.elements.hr.value, m = f.elements.min.value, ap = f.elements.ap.value;
+  return cr + mode + (days.length ? ", " + days.join("/") : "") + (h ? " " + h + ":" + (m || "00") + " " + ap : "");
+}
+function whenFields(details) {
+  var w = parseWhen(details), timed = w.mode !== "Online, no set meeting times";
+  function opt(v, label, sel) { return '<option value="' + esc(v) + '"' + (sel ? " selected" : "") + ">" + esc(label) + "</option>"; }
+  var hrs = "", mins = "";
+  for (var i = 1; i <= 12; i++) hrs += opt(String(i), String(i), w.h === String(i));
+  for (var j = 0; j < 60; j += 5) { var mm = (j < 10 ? "0" : "") + j; mins += opt(mm, mm, w.m === mm); }
+  return '<div class="field"><label for="f-cr">Credit or noncredit?</label><select id="f-cr" name="cr" data-when>' + opt("", "Don't show this", !w.cr) + opt("Credit", "Credit", w.cr === "Credit") + opt("Noncredit", "Noncredit", w.cr === "Noncredit") +
+    '</select><span class="hint">Only matters if you teach both, like mirrored ESL sections.</span></div>' +
+    '<div class="field"><label for="f-mode">How is it taught?</label><select id="f-mode" name="mode" data-when>' + opt("", "Pick one", !w.mode) +
+    MODES.map(function (m) { return opt(m, m, w.mode === m); }).join("") + "</select></div>" +
+    '<div data-timed' + (timed ? "" : " hidden") + '><div class="field"><span class="lab">Which days does it meet?</span><div class="days">' +
+    DAYS.map(function (d) { return '<label class="day"><input type="checkbox" name="day" value="' + d + '" data-when' + (w.days.indexOf(d) >= 0 ? " checked" : "") + "> " + d + "</label>"; }).join("") + "</div></div>" +
+    '<div class="field"><span class="lab">What time does it start?</span><div class="row tight"><select name="hr" aria-label="Hour" data-when>' + opt("", "Hour", !w.h) + hrs + '</select><select name="min" aria-label="Minutes" data-when>' + mins +
+    '</select><select name="ap" aria-label="AM or PM" data-when>' + opt("AM", "AM", w.ap !== "PM") + opt("PM", "PM", w.ap === "PM") + "</select></div></div></div>" +
+    '<p class="small muted" data-whenprev>' + whenPreview(details) + "</p>";
+}
+function whenPreview(det) { return det ? "Students see: <b>" + esc(det) + "</b>" : "Students see how and when it's taught, so they can pick the right class on your form."; }
 function pairField(pre) {
   var others = ST.d.secs.filter(function (s) { return s.sec !== pre.sec; });
   if (!others.length) return "";
@@ -1048,6 +1084,11 @@ document.addEventListener("input", function (e) {
 });
 document.addEventListener("change", function (e) {
   var t = e.target;
+  if (t.hasAttribute && t.hasAttribute("data-when")) {
+    var wf = t.closest("form"), tb = wf.querySelector("[data-timed]");
+    if (tb) tb.hidden = wf.elements.mode.value === "Online, no set meeting times";
+    var pv = wf.querySelector("[data-whenprev]"); if (pv) pv.innerHTML = whenPreview(composeWhen(wf));
+  }
   if (t.dataset.formdone) { run(call("setFormListDone", t.checked)); return; }
   if (t.dataset.email) {
     var row = ST.paste[t.dataset.sec].rows[+t.dataset.email], v = t.value.trim();
@@ -1060,11 +1101,12 @@ document.addEventListener("submit", function (e) {
   function bad(m) { err.textContent = m; }
   var v = function (n) { var x = f.elements[n]; return x ? x.value.trim() : ""; };
   if (kind === "section") {
-    var orig = v("orig"), sec = orig || v("sec"), course = v("course"), last = v("last"), det = v("details"), pr = f.elements.pair ? f.elements.pair.value : "";
+    var orig = v("orig"), sec = orig || v("sec"), course = v("course"), last = v("last"), det = composeWhen(f), pr = f.elements.pair ? f.elements.pair.value : "";
     if (!orig) {
       if (!/^\d{3,6}$/.test(sec)) return bad("Type the section number, digits only (like 2982).");
       if (ST.d.secs.some(function (s) { return s.sec === sec; })) return bad("Section " + sec + " is already on your list.");
     }
+    if (!f.elements.mode.value) return bad("Pick how the class is taught.");
     if (!last) return bad("Pick the last day to add. It's in InSite or your college's calendar.");
     ST.form = null;
     var oldPair = orig ? (ST.d.secs.filter(function (x) { return x.sec === orig; })[0] || {}).pair : "";
