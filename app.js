@@ -69,8 +69,9 @@ function readRaw() {
         out.noWaitlist = docSetting("wl.noWaitlist") || [];
         out.theme = docSetting("wl.theme") || "";
         out.formListDone = !!docSetting("wl.formListDone");
+        out.multi = !!docSetting("wl.multi");
         out.url = fileUrl();
-        var sIdx = names.indexOf("Sections"), need = ["Details", "Pair"].filter(function (c) { return out.Sections.cols.indexOf(c) < 0; });
+        var sIdx = names.indexOf("Sections"), need = ["Details", "Pair", "College"].filter(function (c) { return out.Sections.cols.indexOf(c) < 0; });
         need.forEach(function (c) { tbs[sIdx].columns.add(null, null, c); out.Sections.cols.push(c); out.Sections.rows.forEach(function (r) { r[c] = ""; }); });
         var have = out.Settings.rows.map(function (r) { return str(r.Setting); });
         var add = SETTINGS_ROWS.filter(function (r) { return have.indexOf(r[0]) < 0; });
@@ -103,14 +104,14 @@ function applyRaw(raw) {
     var set = {};
     raw.Settings.rows.forEach(function (r) { set[str(r.Setting)] = r.Value; });
     var secs = raw.Sections.rows.filter(function (r) { return str(r.Section); }).map(function (r) {
-      return { sec: str(r.Section), course: str(r.Course), last: toDate(r["Last day to add"]), closed: str(r.FinalSent) === "Yes", details: str(r.Details), pair: str(r.Pair) };
+      return { sec: str(r.Section), course: str(r.Course), last: toDate(r["Last day to add"]), closed: str(r.FinalSent) === "Yes", details: str(r.Details), pair: str(r.Pair), college: str(r.College) };
     });
     var reqs = raw.Requests.rows.filter(function (r) { return str(r.Section) && str(r.Name); }).map(function (r) {
       return { key: str(r.Key), sec: str(r.Section), name: str(r.Name), id: str(r.StudentID), email: str(r.Email), source: str(r.Source),
         requested: toDate(r.Requested), status: str(r.Status), pos: r.Position === "" ? null : Number(r.Position), order: Number(r.Order) || 0,
         invited: toDate(r.Invited), sent: str(r.SentStatus), notes: str(r.Notes) };
     });
-    ST.d = { set: set, secs: secs, reqs: reqs, hours: parseInt(set.InviteWindowHours, 10) || 24, started: str(set.TermStarted), noWaitlist: raw.noWaitlist || [], theme: raw.theme || "", url: raw.url || "", formListDone: !!raw.formListDone,
+    ST.d = { set: set, secs: secs, reqs: reqs, hours: parseInt(set.InviteWindowHours, 10) || 24, started: str(set.TermStarted), noWaitlist: raw.noWaitlist || [], theme: raw.theme || "", url: raw.url || "", formListDone: !!raw.formListDone, multi: !!raw.multi,
       emails: raw.Emails ? raw.Emails.rows.map(function (r) { return { key: str(r.Key), subject: r.Subject == null ? "" : String(r.Subject), message: r.Message == null ? "" : String(r.Message) }; }) : null };
     applyTheme(ST.d.theme);
     ST.fresh = new Date();
@@ -263,10 +264,11 @@ function applyTheme(t) {
   var map = { "dvc": "dvc", "dvc-dark": "dvcdark", "ember-light": "paper" };
   if (map[t]) document.documentElement.setAttribute("data-theme", map[t]); else document.documentElement.removeAttribute("data-theme");
 }
+function setMulti(v) { docSetting("wl.multi", !!v); return Promise.resolve(); }
 function setFormListDone(v) { docSetting("wl.formListDone", !!v); return Promise.resolve(); }
 function setNoWaitlist(a) { docSetting("wl.noWaitlist", a); return Promise.resolve(); }
 var BACK = { createTracker: function (d) { return createTracker(d); }, saveEmails: function (l) { return saveEmails(l); }, readRaw: readRaw, updateRequest: updateRequest, addStudents: addStudents, addSection: addSection, editSection: editSection,
-  saveSettings: saveSettings, clearTerm: clearTerm, showSheet: showSheet, setTermStarted: setTermStarted, setNoWaitlist: setNoWaitlist, setTheme: setTheme, setFormListDone: setFormListDone };
+  saveSettings: saveSettings, clearTerm: clearTerm, showSheet: showSheet, setTermStarted: setTermStarted, setNoWaitlist: setNoWaitlist, setTheme: setTheme, setFormListDone: setFormListDone, setMulti: setMulti };
 /* In the big window, every read and write goes through the panel, which owns the tracker. */
 var RPC = { seq: 0, wait: {} };
 function rpc(fn, args) {
@@ -381,27 +383,28 @@ function sectionForm(prefill) {
     (prefill.sec ? '<input type="hidden" name="orig" value="' + esc(prefill.sec) + '">' :
       '<div class="field"><label for="f-sec">Section number</label><input id="f-sec" name="sec" type="text" inputmode="numeric" autocomplete="off" autofocus placeholder="2982"><span class="hint">The number InSite shows for the section.</span></div>') +
     '<div class="field"><label for="f-course">Course</label><input id="f-course" name="course" type="text" value="' + esc(prefill.course || "") + '" placeholder="ENGL C1001"' + (prefill.sec ? " autofocus" : "") + "></div>" +
+    collegeField(prefill) +
     whenFields(prefill.details || "") +
     pairField(prefill) +
     '<div class="field"><label for="f-last">Last day to add</label><input id="f-last" name="last" type="date" value="' + (prefill.last ? isoDate(prefill.last) : "") + '"><span class="hint">After this day, students still waiting get your final email and the section closes.</span></div>' +
     '<p class="err" data-err></p><div class="row"><button class="btn pri" type="submit">' + (prefill.sec ? "Save changes" : "Add section") + '</button><button class="btn" type="button" data-act="cancelform">Cancel</button></div></form>';
 }
 var MODES = ["In person", "Online, live on Zoom", "Hybrid", "Online, no set meeting times"];
-var DAYS = ["M", "Tu", "W", "Th", "F", "Sa"];
+var MEET_DAYS = ["M", "Tu", "W", "Th", "F", "Sa"];
 function parseWhen(d) {
   d = String(d || ""); var out = { cr: "", mode: "", days: [], h: "", m: "", ap: "" };
   var cm = d.match(/^(Credit|Noncredit),\s*/i); if (cm) { out.cr = cm[1][0].toUpperCase() + cm[1].slice(1).toLowerCase(); d = d.slice(cm[0].length); }
   MODES.slice().sort(function (a, b) { return b.length - a.length; }).some(function (m) { if (d.toLowerCase().indexOf(m.toLowerCase()) === 0) { out.mode = m; return true; } });
   if (!out.mode && /^online$/i.test(d.trim())) out.mode = "Online, no set meeting times";
   var dm = d.match(/,\s*([A-Za-z\/]+)\s+(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
-  if (dm) { out.days = dm[1].split("/").filter(function (x) { return DAYS.indexOf(x) >= 0; }); out.h = String(+dm[2]); out.m = dm[3]; out.ap = (dm[4] || "").toUpperCase(); }
+  if (dm) { out.days = dm[1].split("/").filter(function (x) { return MEET_DAYS.indexOf(x) >= 0; }); out.h = String(+dm[2]); out.m = dm[3]; out.ap = (dm[4] || "").toUpperCase(); }
   return out;
 }
 function composeWhen(f) {
   var mode = f.elements.mode ? f.elements.mode.value : ""; if (!mode) return "";
   var cr = f.elements.cr && f.elements.cr.value ? f.elements.cr.value + ", " : "";
   if (mode === "Online, no set meeting times") return cr + "Online";
-  var days = DAYS.filter(function (d) { var c = f.querySelector('[name="day"][value="' + d + '"]'); return c && c.checked; });
+  var days = MEET_DAYS.filter(function (d) { var c = f.querySelector('[name="day"][value="' + d + '"]'); return c && c.checked; });
   var h = f.elements.hr.value, m = f.elements.min.value, ap = f.elements.ap.value;
   return cr + mode + (days.length ? ", " + days.join("/") : "") + (h ? " " + h + ":" + (m || "00") + " " + ap : "");
 }
@@ -416,12 +419,20 @@ function whenFields(details) {
     '<div class="field"><label for="f-mode">How is it taught?</label><select id="f-mode" name="mode" data-when>' + opt("", "Pick one", !w.mode) +
     MODES.map(function (m) { return opt(m, m, w.mode === m); }).join("") + "</select></div>" +
     '<div data-timed' + (timed ? "" : " hidden") + '><div class="field"><span class="lab">Which days does it meet?</span><div class="days">' +
-    DAYS.map(function (d) { return '<label class="day"><input type="checkbox" name="day" value="' + d + '" data-when' + (w.days.indexOf(d) >= 0 ? " checked" : "") + "> " + d + "</label>"; }).join("") + "</div></div>" +
+    MEET_DAYS.map(function (d) { return '<label class="day"><input type="checkbox" name="day" value="' + d + '" data-when' + (w.days.indexOf(d) >= 0 ? " checked" : "") + "> " + d + "</label>"; }).join("") + "</div></div>" +
     '<div class="field"><span class="lab">What time does it start?</span><div class="row tight"><select name="hr" aria-label="Hour" data-when>' + opt("", "Hour", !w.h) + hrs + '</select><select name="min" aria-label="Minutes" data-when>' + mins +
     '</select><select name="ap" aria-label="AM or PM" data-when>' + opt("AM", "AM", w.ap !== "PM") + opt("PM", "PM", w.ap === "PM") + "</select></div></div></div>" +
     '<p class="small muted" data-whenprev>' + whenPreview(details) + "</p>";
 }
 function whenPreview(det) { return det ? "Students see: <b>" + esc(det) + "</b>" : "Students see how and when it's taught, so they can pick the right class on your form."; }
+function collegeField(pre) {
+  if (!ST.d.multi) return "";
+  var seen = [];
+  ST.d.secs.forEach(function (x) { if (x.college && seen.indexOf(x.college) < 0) seen.push(x.college); });
+  return '<div class="field"><label for="f-col">College</label><input id="f-col" name="college" type="text" list="colList" autocomplete="off" value="' + esc(pre.college || "") + '" placeholder="For example: DVC">' +
+    '<datalist id="colList">' + seen.map(function (c) { return '<option value="' + esc(c) + '">'; }).join("") + "</datalist>" +
+    '<span class="hint">Students see it next to the class on your form, so they pick the right college.</span></div>';
+}
 function pairField(pre) {
   var others = ST.d.secs.filter(function (s) { return s.sec !== pre.sec; });
   if (!others.length) return "";
@@ -430,14 +441,14 @@ function pairField(pre) {
     '</select><span class="hint">For mirrored credit and noncredit sections (common in ESL): each keeps its own waitlist, and when a seat opens you pick who gets it.</span></div>';
 }
 function formList() {
-  return ST.d.secs.map(function (s) { return s.sec + " · " + s.course + (s.details ? " · " + s.details : ""); }).join("\n");
+  return ST.d.secs.map(function (s) { return s.sec + " · " + s.course + (ST.d.multi && s.college ? " · " + s.college : "") + (s.details ? " · " + s.details : ""); }).join("\n");
 }
 function isoDate(d) { function p(n) { return (n < 10 ? "0" : "") + n; } return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); }
 function stepSections(maint) {
   var secs = ST.d.secs;
   var list = secs.length ? '<ul class="list">' + secs.map(function (s) {
     var n = reqsFor(s.sec).length;
-    return '<li><div class="grow"><div class="who">' + esc(s.sec) + '</div><div class="facts">' + esc(s.course || "No course name") + (s.details ? " · " + esc(s.details) : "") + " · last day to add " + (s.last ? fmtDay(s.last) : "not set") + (s.pair ? " · shares seats with " + esc(s.pair) : "") + '</div></div>' +
+    return '<li><div class="grow"><div class="who">' + esc(s.sec) + '</div><div class="facts">' + esc(s.course || "No course name") + (ST.d.multi && s.college ? " · " + esc(s.college) : "") + (s.details ? " · " + esc(s.details) : "") + " · last day to add " + (s.last ? fmtDay(s.last) : "not set") + (s.pair ? " · shares seats with " + esc(s.pair) : "") + '</div></div>' +
       '<button class="btn sm" data-act="editsec" data-sec="' + esc(s.sec) + '">Change</button>' +
       (n ? "" : '<button class="btn sm" data-act="delsec" data-sec="' + esc(s.sec) + '" aria-label="Remove section ' + esc(s.sec) + '">Remove</button>') + "</li>";
   }).join("") + "</ul>" : '<p class="empty">No sections yet.</p>';
@@ -854,6 +865,7 @@ function viewCreate() {
     '<span class="hint" style="margin:-.4rem 0 .7rem">Plain text. It ends every email students get.</span>' +
     f("InviteWindowHours", "Hours an invited student has to register", "24", "Most teachers use 24.", "number") +
     f("FinalNote", "Note for students who don't get a seat", FINAL_NOTE, "Added to the last email those students get.") +
+    '<label class="check"><input type="checkbox" name="multi"> I teach at more than one college</label><span class="hint" style="margin:-.5rem 0 .8rem">Adds a College box to each section. If you check this, leave the college out of your signature.</span>' +
         '<p class="err" data-err></p><button class="btn pri wide" type="submit">Set up my tracker</button>' +
     '<p class="small muted" style="margin-top:.5rem">This adds the tool\'s hidden storage tabs to this file. You never need to open them.</p></form></div>';
 }
@@ -879,7 +891,7 @@ function createTracker(d) {
       var rq = sheet("Requests"); fmt(rq, "A", "@", 600); fmt(rq, "C", "@", 600); fmt(rq, "H", "ddd m/d h:mm AM/PM", 600); fmt(rq, "I", "ddd m/d h:mm AM/PM", 600);
       var rt = make(rq, "Requests", REQ, []);
       var sc = sheet("Sections"); fmt(sc, "A", "@", 60); fmt(sc, "C", "ddd m/d/yyyy", 60);
-      make(sc, "Sections", ["Section", "Course", "Last day to add", "FinalSent", "Details", "Pair"], []);
+      make(sc, "Sections", ["Section", "Course", "Last day to add", "FinalSent", "Details", "Pair", "College"], []);
       var em = sheet("Emails");
       make(em, "Emails", ["Key", "When it's sent", "Subject", "Message"], EMAIL_DEFAULTS.map(function (e) { return [e.key, e.when, e.subject, e.message]; }));
       em.getRange("D:D").format.columnWidth = 420; em.getRange("A:D").format.wrapText = true;
@@ -971,7 +983,9 @@ function viewSettings() {
     f("TeacherEmail", "Where your alerts go", str(s.TeacherEmail), "Leave blank to use your school email.", "email") +
     f("AddFormLink", "Your Add Request form link", str(s.AddFormLink), "The link students use to ask for a seat. The door sign's QR code uses it.") +
     f("InviteWindowHours", "Hours an invited student has to register", str(s.InviteWindowHours) || "24", "", "number") +
-    f("Signature", "Signature on every student email", str(s.Signature), "", "area") +
+    f("Signature", "Signature on every student email", str(s.Signature), ST.d.multi ? "You teach at more than one college, so leave the college out of your signature." : "", "area") +
+    '<label class="check"><input type="checkbox" name="multi"' + (ST.d.multi ? " checked" : "") + '> I teach at more than one college</label><span class="hint" style="margin:-.5rem 0 .8rem">Adds a College box to each section, and shows the college next to each class on your form.</span>' +
+
     f("FinalNote", "Note for students who don't get a seat", str(s.FinalNote), "", "area") +
     '<p class="err" data-err></p><div class="row"><button class="btn pri" type="submit">Save</button><button class="btn" type="button" data-act="home">Cancel</button></div></form>';
 }
@@ -1106,11 +1120,13 @@ document.addEventListener("submit", function (e) {
       if (!/^\d{3,6}$/.test(sec)) return bad("Type the section number, digits only (like 2982).");
       if (ST.d.secs.some(function (s) { return s.sec === sec; })) return bad("Section " + sec + " is already on your list.");
     }
+    var col = v("college");
+    if (ST.d.multi && !col) return bad("Type the college for this section, like DVC.");
     if (!f.elements.mode.value) return bad("Pick how the class is taught.");
     if (!last) return bad("Pick the last day to add. It's in InSite or your college's calendar.");
     ST.form = null;
     var oldPair = orig ? (ST.d.secs.filter(function (x) { return x.sec === orig; })[0] || {}).pair : "";
-    var p = orig ? call("editSection", orig, { Course: course, "Last day to add": last, Details: det, Pair: pr }) : call("addSection", sec, course, last, { Details: det, Pair: pr });
+    var p = orig ? call("editSection", orig, { Course: course, "Last day to add": last, Details: det, Pair: pr, College: col }) : call("addSection", sec, course, last, { Details: det, Pair: pr, College: col });
     if (oldPair && oldPair !== pr) p = p.then(function () { return call("editSection", oldPair, { Pair: "" }); });
     if (pr) p = p.then(function () { return call("editSection", pr, { Pair: sec }); });
     run(p.then(function () { if (!orig && ST.d.started) ST.sec = sec; }), orig ? "Section " + sec + " saved." : "Section " + sec + " added.");
@@ -1130,6 +1146,7 @@ document.addEventListener("submit", function (e) {
     if (!/^\d+$/.test(hrs0) || +hrs0 < 1) return bad("Hours must be a whole number, like 24.");
     if (!locationOk(ST.missing.url)) return bad("This file isn't Waitlist Tracker.xlsx in the Waitlist Tracker folder. Follow the steps in the box above.");
     run(call("createTracker", { TeacherName: name, AddFormLink: "", InviteWindowHours: +hrs0, Signature: f.elements.Signature.value, FinalNote: v("FinalNote") })
+      .then(function (r) { return call("setMulti", f.elements.multi.checked).then(function () { return r; }); })
       .then(function () { ST.view = null; ST.step = 1; }), "Your tracker is set up.");
   } else if (kind === "emails") {
     var list = EMAIL_DEFAULTS.map(function (e) { return { key: e.key, when: e.when, subject: f.elements["s-" + e.key].value.trim(), message: f.elements["m-" + e.key].value.replace(/\r/g, "").trim() }; });
@@ -1151,6 +1168,7 @@ document.addEventListener("submit", function (e) {
     if (!/^\d+$/.test(hrs) || +hrs < 1) return bad("Hours must be a whole number, like 24.");
     if (v("AddFormLink") && !formOk(v("AddFormLink"))) return bad("That form link doesn't look complete. It starts with https://forms. and has id= in it.");
     run(call("saveSettings", { AddFormLink: v("AddFormLink"), TeacherName: v("TeacherName"), TeacherEmail: v("TeacherEmail"), InviteWindowHours: +hrs, Signature: f.elements.Signature.value, FinalNote: f.elements.FinalNote.value })
+      .then(function () { return call("setMulti", f.elements.multi.checked); })
       .then(function () { ST.view = null; }), "Your details are saved.");
   }
 });
