@@ -465,7 +465,7 @@ function stepSections(maint) {
 }
 function formListCard() {
   return '<div class="card"><h3>Your form\'s class list</h3><p class="small muted">Students pick their class from a list on your form, so they don\'t need to know a section number. Update the list when your sections change:</p>' +
-    '<ol class="how"><li>Click <b>Copy the class list</b>.</li><li>In Microsoft Forms, open your Add Request form and click the <b>Which class?</b> question.</li><li>Delete the old choices. Click in the first choice box and paste (Ctrl+V). Forms makes one choice per line.</li></ol>' +
+    '<ol class="how"><li>Click <b>Copy the class list</b>.</li><li>In Microsoft Forms, open your Add Request form and click the <b>Which class?</b> question.</li><li>Click <b>Add option</b>. Click in the new empty choice box and paste (Ctrl+V). Forms makes one choice per line.</li><li>Delete the old choices: click each one, then the trash can next to it.</li></ol>' +
     copyListBtn() + "</div>";
 }
 function pasteCard(sec) {
@@ -517,7 +517,7 @@ function stepForm() {
       'Open the template and click <b>Duplicate it</b>. Sign in with your 4CD account if asked. <div><a class="btn sm" href="' + FORM_TEMPLATE + '" target="_blank" rel="noopener">Open the form template ↗</a></div>',
       "Rename it: click the big title below the picture. The name turns blue. Type your own, like <i>Add Request: Prof. Lee</i>, then press <b>Tab</b>.",
       "Click <b>Copy the class list</b>." + copyBtn,
-      "In the form, click the <b>Which class?</b> question. Delete the placeholder choice (the trash can next to it). Click in the empty choice and paste (Ctrl+V). Forms makes one choice per line.",
+      "In the form, click the <b>Which class?</b> question. Click <b>Add option</b> under its choices. Click in the new empty choice box and paste (Ctrl+V). Forms makes one choice per line. Then delete the placeholder choice: click it, then the trash can next to it.",
       "Don't change the other questions. Click <b>Collect responses</b>. In a wide window it\'s the dark button at the top, next to <b>Preview</b>. In a narrow window it\'s the round paper-airplane button at the bottom. Then click <b>Copy link</b>, and paste it here:" +
         '<form data-form="formlink" class="row" style="margin-top:.5rem;align-items:flex-start"><input type="text" name="link" placeholder="https://forms.cloud.microsoft/..." style="flex:1;min-width:14rem"><button class="btn pri sm" type="submit">Save the link</button><p class="err" data-err style="width:100%"></p></form>'
     ]) + "</div>";
