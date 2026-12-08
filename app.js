@@ -365,11 +365,6 @@ function addPeriodOver() {
   var t = today();
   return ST.d.secs.length > 0 && ST.d.secs.every(function (s) { return s.closed || (s.last && s.last < t); });
 }
-function emailTag(r) {
-  if (!r.email) return '<span class="tag warn"' + tip("This student gets no emails. Open More to add their email.") + ">No email on file</span>";
-  if (r.status !== r.sent) return '<span class="tag"' + tip("The tool sends this student's email within about 5 minutes.") + ">Email going out</span>";
-  return "";
-}
 
 /* ---------------- render ---------------- */
 function render() {
@@ -624,25 +619,6 @@ function viewMain() {
         return '<li><div class="grow"><div class="who" style="font-size:1rem">' + esc(r.name) + '</div><div class="facts">' + esc(label[r.status] || r.status) + " · ID " + esc(r.id) + "</div></div></li>"; }).join("") + "</ul></details>" : "") + "</div>";
   }).join("");
   return '<div class="setupwrap">' + backBar() + header("Everyone on my waitlists", "This page only shows where things stand. To change anything, go back to start and pick what happened.") + blocks + "</div>";
-}
-function moreLink(r) {
-  return '<button class="linkish" data-act="more" data-key="' + esc(r.key) + '"' + tip("Fix " + first(r.name) + "'s name, ID or email, add a note, or see their history.") + ">" + (ST.more === r.key ? "Hide details" : "More") + "</button>";
-}
-function moreBox(r) {
-  if (ST.more !== r.key) return "";
-  var due = r.invited ? new Date(r.invited.getTime() + ST.d.hours * 36e5) : null;
-  var label = { Waiting: "Waiting", Invited: "Invited", Enrolled: "Enrolled", Withdrawn: "Left the list", Removed: "Taken off", Closed: "Closed (add period ended)" };
-  var hist = "<li>Added: " + (r.requested ? fmtWhen(r.requested) : "unknown") + " · " + (r.source === "InSite waitlist" ? "from the InSite waitlist" : r.source === "Form" ? "asked through your form" : esc(r.source || "")) + "</li>" +
-    (r.invited ? "<li>Invited: " + fmtWhen(r.invited) + (due ? " · window ends " + fmtWhen(due) : "") + "</li>" : "") +
-    "<li>Now: " + esc(label[r.status] || r.status) + (r.email && r.status !== r.sent ? " · email going out within about 5 minutes" : "") + "</li>";
-  return '<form class="raise stack" style="margin-top:.6rem" data-form="student" data-key="' + esc(r.key) + '"><h3>Details for ' + esc(r.name) + "</h3>" +
-    '<ul class="how" style="margin-left:1rem">' + hist + "</ul>" +
-    '<div class="field"><label for="e-name">Name</label><input id="e-name" name="Name" type="text" value="' + esc(r.name) + '"></div>' +
-    '<div class="field"><label for="e-id">Student ID</label><input id="e-id" name="StudentID" type="text" inputmode="numeric" value="' + esc(r.id) + '"></div>' +
-    '<div class="field"><label for="e-em">Email</label><input id="e-em" name="Email" type="email" value="' + esc(r.email) + '"><span class="hint">Every email to this student goes here.</span></div>' +
-    '<div class="field"><label for="e-notes">Note</label><textarea id="e-notes" name="Notes" style="min-height:4rem">' + esc(r.notes) + '</textarea><span class="hint">Only you see this. Form requests put the student\'s own note here.</span></div>' +
-    '<p class="err" data-err></p><div class="row"><button class="btn pri sm" type="submit">Save changes</button><button class="btn sm" type="button" data-act="more" data-key="' + esc(r.key) + '">Cancel</button></div>' +
-    '<p class="small muted">Saving changes doesn\'t email the student.</p></form>';
 }
 function confirmBox(key, text, yes, act, extra, danger) {
   if (ST.open !== key) return "";
