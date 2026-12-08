@@ -440,6 +440,11 @@ function pairField(pre) {
     others.map(function (s) { return '<option value="' + esc(s.sec) + '"' + (pre.pair === s.sec ? " selected" : "") + ">Yes, with " + esc(s.sec) + " " + esc(s.course) + "</option>"; }).join("") +
     '</select><span class="hint">For mirrored credit and noncredit sections (common in ESL): each keeps its own waitlist, and when a seat opens you pick who gets it.</span></div>';
 }
+function copyListBtn() {
+  var n = ST.d.secs.length;
+  return '<button class="btn sm" data-act="copy" data-text="' + esc(formList()) + '" data-msg="Copied your class list (' + plural(n, "class", "classes") + ')." data-fail="Copy didn\'t work. Select the list below and press Ctrl+C.">Copy the class list</button>' +
+    '<pre class="formlist" data-copyfail hidden>' + esc(formList()) + "</pre>";
+}
 function formList() {
   return ST.d.secs.map(function (s) { return s.sec + " · " + s.course + (ST.d.multi && s.college ? " · " + s.college : "") + (s.details ? " · " + s.details : ""); }).join("\n");
 }
@@ -461,7 +466,7 @@ function stepSections(maint) {
 function formListCard() {
   return '<div class="card"><h3>Your form\'s class list</h3><p class="small muted">Students pick their class from a list on your form, so they don\'t need to know a section number. Update the list when your sections change:</p>' +
     '<ol class="how"><li>Click <b>Copy the class list</b>.</li><li>In Microsoft Forms, open your Add Request form and click the <b>Which class?</b> question.</li><li>Delete the old choices. Click in the first choice box and paste (Ctrl+V). Forms makes one choice per line.</li></ol>' +
-    '<pre class="formlist">' + esc(formList()) + '</pre><button class="btn sm" data-act="copy" data-text="' + esc(formList()) + '">Copy the class list</button></div>';
+    copyListBtn() + "</div>";
 }
 function pasteCard(sec) {
   var p = ST.paste[sec] || { text: "", rows: null, manual: false };
@@ -497,7 +502,7 @@ var FORM_TEMPLATE = "https://forms.cloud.microsoft/Pages/ShareFormPage.aspx?id=S
 function formEditLink(u) { var m = String(u || "").match(/[?&]id=([^&]+)/); return m ? "https://forms.office.com/Pages/DesignPageV2.aspx?subpage=design&id=" + m[1] : "https://forms.office.com"; }
 function stepForm() {
   var link = str(ST.d.set.AddFormLink), have = formOk(link), done = ST.d.formListDone;
-  var copyBtn = '<div class="formbox"><pre class="formlist">' + esc(formList()) + '</pre><button class="btn sm" data-act="copy" data-text="' + esc(formList()) + '">Copy the class list</button></div>';
+  var copyBtn = '<div class="formbox">' + copyListBtn() + "</div>";
   var body = have ?
     '<div class="card"><h2>Update your form\'s class list</h2><p class="muted small">Students pick their class from a list on your form. Put this term\'s sections in it.</p>' +
     stepsHtml([
@@ -1033,9 +1038,9 @@ var ACTIONS = {
   addhand: function (el) { var s = el.dataset.sec || ST.sec; if (!s) return; ST.form = { kind: "manual", sec: s }; render(); },
   showstu: function (el) { ST.sec = el.dataset.sec; ST.more = el.dataset.key; ST.q = ""; render(); var t = document.querySelector('[data-form="student"]'); if (t) t.scrollIntoView({ block: "center" }); },
   copy: function (el) {
-    var t = el.dataset.text, done = function () { toast("Copied " + t + "."); };
+    var t = el.dataset.text, done = function () { toast(el.dataset.msg || "Copied " + t + "."); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback); else fallback();
-    function fallback() { var a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); done(); } catch (e) { toast("Select the ID and press Ctrl+C.", true); } a.remove(); }
+    function fallback() { var a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); done(); } catch (e) { var pre = el.parentNode.querySelector("[data-copyfail]"); if (pre) pre.hidden = false; toast(el.dataset.fail || "Select the ID and press Ctrl+C.", true); } a.remove(); }
   },
   invite: function (el) { setStatus(el.dataset.key, "Invited", " is marked invited. Their email goes out within about 5 minutes."); },
   registered: function (el) { setStatus(el.dataset.key, "Enrolled", " is enrolled and off the waitlist."); },
