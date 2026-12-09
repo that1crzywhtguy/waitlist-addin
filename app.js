@@ -563,8 +563,7 @@ function pasteCard(sec) {
   }).join("") + "</ul></div>" : "";
   var parsedNone = p.text && !rows.length;
   return '<div class="raise stack">' +
-    '<ol class="how"><li><a class="btn sm" href="' + INSITE + '" target="_blank" rel="noopener">Open InSite ↗</a> Click <b>Classes</b> on the left, then <b>Multi-Purpose Roster</b>.</li>' +
-    "<li>Click section " + esc(sec) + ", then <b>Waitlisted Students</b> under the section's dates.</li>" +
+    '<ol class="how"><li><a class="btn sm" href="' + INSITE + '" target="_blank" rel="noopener">Open InSite ↗</a> Then click section ' + esc(sec) + ", then <b>Waitlisted Students</b> under the section's dates.</li>" +
     "<li>At the top of the form that opens, pick the <b>Term</b>, then section " + esc(sec) + " under <b>Select a Section</b>.</li>" +
     "<li>At the bottom of the form, click <b>Save</b>, then <b>Download</b>. A PDF downloads.</li>" +
     '<li>Click <b>Choose the PDF</b> below and pick that file. It\'s usually in your <b>Downloads</b> folder.</li></ol>' +
