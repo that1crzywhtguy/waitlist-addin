@@ -352,7 +352,7 @@ function rpc(fn, args) {
 function call(fn) { var args = [].slice.call(arguments, 1); return WINDOW ? rpc(fn, args) : BACK[fn].apply(null, args); }
 
 /* ---------------- InSite paste parser ---------------- */
-var HEADER_WORDS = /^(student\s*name|name|student\s*id|id|preferred\s*e-?mail|e-?mail|academic\s*program|program|waitlist(ed)?|rank|position|status|date|time|phone|class|level|units?|grade|#)$/i;
+var HEADER_WORDS = /^(waitlist\s*information|add\s*date\/?\s*time|student\s*e-?mail|student\s*name|name|student\s*id|id|preferred\s*e-?mail|e-?mail|academic\s*program|program|waitlist(ed)?|rank|position|status|date|time|phone|class|level|units?|grade|#)$/i;
 function looksLikeName(c) {
   if (!/[a-z]/i.test(c) || c.length < 3 || c.length > 60) return false;
   if (HEADER_WORDS.test(c)) return false;
@@ -372,18 +372,25 @@ function parseInsite(text) {
   String(text || "").replace(/\r/g, "").split("\n").forEach(function (line) {
     line.split("\t").forEach(function (c) { c = c.replace(/^"+|"+$/g, "").trim(); if (c) cells.push(c); });
   });
-  var out = [], cur = null, name = null, mail = null, sinceId = 0;
+  var isId = function (c) { return /^\d{7}$/.test(c); };
+  var emailIn = function (c) { var m = c.match(/[^\s@<>()"]+@[^\s@<>()"]+\.[a-z]{2,}/i); return m && c.replace(m[0], "").trim().length < 3 ? m[0].toLowerCase() : null; };
+  /* Two InSite layouts: the old roster puts the name before the ID; the Waitlist Information page (Dec 2026)
+     lists Student ID, then Student Name, Add Date/Time and Student Email. Whichever comes first sets the pattern. */
+  var firstId = cells.findIndex(isId), firstName = cells.findIndex(function (c) { return !isId(c) && !emailIn(c) && looksLikeName(c); });
+  var idFirst = firstId >= 0 && (firstName < 0 || firstId < firstName);
+  var out = [], cur = null, name = null, mail = null;
   cells.forEach(function (c) {
-    if (/^\d{7}$/.test(c)) {
-      cur = { name: name ? cleanName(name) : "", id: c, email: mail || "" }; out.push(cur); name = null; mail = null; sinceId = 0; return;
+    if (isId(c)) {
+      cur = { name: !idFirst && name ? cleanName(name) : "", id: c, email: !idFirst && mail ? mail : "" }; out.push(cur); name = null; mail = null; return;
     }
-    sinceId++;
-    var em = c.match(/[^\s@<>()"]+@[^\s@<>()"]+\.[a-z]{2,}/i);
-    if (em && c.replace(em[0], "").trim().length < 3) {
-      if (cur && !cur.email && !name) cur.email = em[0].toLowerCase(); else mail = em[0].toLowerCase();
+    var em = emailIn(c);
+    if (em) {
+      if (idFirst) { if (cur && !cur.email) cur.email = em; }
+      else if (cur && !cur.email && !name) cur.email = em; else mail = em;
       return;
     }
-    if (!name && looksLikeName(c)) name = c;
+    if (idFirst) { if (cur && !cur.name && looksLikeName(c)) cur.name = cleanName(c); }
+    else if (!name && looksLikeName(c)) name = c;
   });
   return out;
 }
