@@ -231,8 +231,10 @@ function addStudents(sec, list, source, status) {
         if (ids.indexOf(s.id) >= 0) { skipped++; return; }
         var row = cols.map(function () { return ""; });
         row[C("Section")] = sec; row[C("Name")] = s.name; row[C("StudentID")] = s.id; row[C("Email")] = s.email;
-        row[C("Source")] = source || "InSite waitlist"; row[C("Status")] = status || "Waiting"; row[C("Position")] = POS_F; row[C("Requested")] = stamp();
-        row[C("Order")] = base + rows.length; row[C("Key")] = KEY_F; row[C("OnDeck")] = "-";
+        row[C("Source")] = source || "InSite waitlist"; row[C("Status")] = status || "Waiting"; row[C("Position")] = POS_F;
+        var at = s.at ? new Date(s.at) : null; if (at && isNaN(at)) at = null;
+        row[C("Requested")] = stamp(at || undefined);
+        row[C("Order")] = at ? Math.floor(at - Date.UTC(2026, 0, 1)) : base + rows.length; row[C("Key")] = KEY_F; row[C("OnDeck")] = "-";
         rows.push(row); ids.push(s.id);
       });
       added = rows.length;
@@ -368,9 +370,12 @@ function cleanName(c) {
   return c;
 }
 function parseInsite(text) {
-  var cells = [];
-  String(text || "").replace(/\r/g, "").split("\n").forEach(function (line) {
-    line.split("\t").forEach(function (c) { c = c.replace(/^"+|"+$/g, "").trim(); if (c) cells.push(c); });
+  var cells = [], raw = String(text || "").replace(/\r/g, "");
+  /* The Waitlist and Section Dates page (and its PDF) starts with the teacher's own name and employee ID: read only what follows "Waitlist Information". */
+  var wi = raw.search(/waitlist\s+information/i);
+  if (wi >= 0) raw = raw.slice(wi).replace(/^waitlist\s+information/i, "");
+  raw.split("\n").forEach(function (line) {
+    line.split(/\t| {2,}/).forEach(function (c) { c = c.replace(/^"+|"+$/g, "").trim(); if (c) cells.push(c); });
   });
   var isId = function (c) { return /^\d{7}$/.test(c); };
   var emailIn = function (c) { var m = c.match(/[^\s@<>()"]+@[^\s@<>()"]+\.[a-z]{2,}/i); return m && c.replace(m[0], "").trim().length < 3 ? m[0].toLowerCase() : null; };
@@ -389,9 +394,13 @@ function parseInsite(text) {
       else if (cur && !cur.email && !name) cur.email = em; else mail = em;
       return;
     }
+    if (idFirst && cur && !cur.at && /^\d{1,2}\/\d{1,2}\/\d{4}\s+\d{1,2}:\d{2}(:\d{2})?\s*[AP]M$/i.test(c)) { cur.at = c; return; }
     if (idFirst) { if (cur && !cur.name && looksLikeName(c)) cur.name = cleanName(c); }
     else if (!name && looksLikeName(c)) name = c;
   });
+  /* The new InSite page gives each student's Add Date/Time: that is their real place in line. */
+  if (out.length && out.every(function (r) { return r.at && !isNaN(new Date(r.at)); }))
+    out.sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
   return out;
 }
 
@@ -547,15 +556,20 @@ function pasteCard(sec) {
   var rows = sync ? sy.fresh : all;
   var missing = rows.filter(function (r) { return !r.email; }).length;
   var prev = rows.length ? '<div class="preview"><ul class="list">' + rows.map(function (r, n) { var i = all.indexOf(r);
-    return '<li><span class="pos">' + (n + 1) + '</span><div class="grow"><div class="who">' + esc(r.name || "(no name found)") + '</div><div class="facts">ID ' + esc(r.id) + "</div>" +
+    return '<li><span class="pos">' + (n + 1) + '</span><div class="grow"><div class="who">' + esc(r.name || "(no name found)") + '</div><div class="facts">ID ' + esc(r.id) + (r.at ? " · on the InSite waitlist since " + esc(r.at) : "") + "</div>" +
       (r.email ? '<div class="facts">' + esc(r.email) + "</div>" :
         '<label class="small" for="em-' + i + '" style="margin-top:.3rem">Email (not found in the paste)</label><input id="em-' + i + '" type="email" data-email="' + i + '" data-sec="' + esc(sec) + '" placeholder="student@insite.4cd.edu">') +
       '</div><button class="btn sm" data-act="droprow" data-sec="' + esc(sec) + '" data-i="' + i + '" aria-label="Leave ' + esc(r.name) + ' out">Leave out</button></li>';
   }).join("") + "</ul></div>" : "";
   var parsedNone = p.text && !rows.length;
   return '<div class="raise stack">' +
-    '<ol class="how"><li><a class="btn sm" href="' + INSITE + '" target="_blank" rel="noopener">Open InSite ↗</a> Then click section ' + esc(sec) + ".</li>" +
-    "<li>Open the waitlist. Select the whole list and copy it (Ctrl+C).</li><li>Click in the box below and paste (Ctrl+V).</li></ol>" +
+    '<ol class="how"><li><a class="btn sm" href="' + INSITE + '" target="_blank" rel="noopener">Open InSite ↗</a> Then open the <b>Waitlist and Section Dates</b> page for section ' + esc(sec) + ".</li>" +
+    "<li>At the bottom of that page, click <b>Save</b>. A PDF downloads.</li>" +
+    '<li>Click <b>Choose the PDF</b> below and pick that file. It\'s usually in your <b>Downloads</b> folder.</li></ol>' +
+    '<label class="btn" style="display:inline-block;margin:.2rem 0 .8rem">Choose the PDF<input type="file" accept="application/pdf,.pdf" data-pdf="' + esc(sec) + '" style="position:absolute;left:-9999px"></label>' +
+    (p.pdfName ? '<p class="small muted">Read from ' + esc(p.pdfName) + ".</p>" : "") +
+    (p.pdfSec && p.pdfSec !== sec ? '<p class="err">That PDF is for section ' + esc(p.pdfSec) + ", not " + esc(sec) + ". Choose the PDF for " + esc(sec) + ".</p>" : "") +
+    '<p class="small muted">Or copy the waitlist from somewhere else and paste it in this box:</p>' +
     '<label for="paste-' + esc(sec) + '">InSite waitlist for ' + esc(sec) + '</label><textarea id="paste-' + esc(sec) + '" data-paste="' + esc(sec) + '" autofocus placeholder="Paste here">' + esc(p.text) + "</textarea>" +
     (parsedNone ? '<p class="err">No student IDs found in what you pasted. Copy the list again, or add the students one at a time below.</p>' : "") +
     (sync ? syncSummary(sy) : (rows.length ? '<p><b>' + plural(rows.length, "student") + " found</b>, in InSite order. Check the names, then put them on the waitlist.</p>" : "")) + prev +
@@ -563,6 +577,46 @@ function pasteCard(sec) {
     (rows.length ? '<p class="small muted">' + (sync ? "New students go to the end of the line and get an email with their place within about 5 minutes." : "Each student gets an email with their place in line within about 5 minutes.") + "</p>" : "") +
     '<div class="row"><button class="btn pri" data-act="addpaste" data-sec="' + esc(sec) + '"' + ((sync ? (rows.length || sy.gone.length) : rows.length) && !missing ? "" : " disabled") + ">" + (sync ? "Sync " + esc(sec) : "Put " + (rows.length ? plural(rows.length, "student") : "students") + " on the waitlist") + '</button><button class="btn" data-act="closepaste" data-sec="' + esc(sec) + '">Cancel</button></div>' +
     (p.manual ? manualForm(sec) : '<button class="linkish" data-act="manual" data-sec="' + esc(sec) + '">Paste not working? Put a student on the waitlist by hand</button>') + "</div>";
+}
+/* InSite's Waitlist and Section Dates page saves a PDF; its text holds the waitlist. pdf.js loads only when needed. */
+var PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  return new Promise(function (res, rej) {
+    var sc = document.createElement("script"); sc.src = PDFJS + "pdf.min.js";
+    sc.onload = function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js"; res(window.pdfjsLib); };
+    sc.onerror = function () { rej(new Error("The PDF reader didn't load. Check your internet connection and try again.")); };
+    document.head.appendChild(sc);
+  });
+}
+function pdfText(file) {
+  return Promise.all([loadPdfJs(), file.arrayBuffer()]).then(function (a) {
+    return a[0].getDocument({ data: a[1] }).promise;
+  }).then(function (doc) {
+    var pages = [];
+    for (var i = 1; i <= doc.numPages; i++) pages.push(doc.getPage(i).then(function (pg) { return pg.getTextContent(); }));
+    return Promise.all(pages);
+  }).then(function (contents) {
+    return contents.map(function (c) {
+      var lines = [], last = null;
+      c.items.forEach(function (it) {
+        var y = Math.round(it.transform[5]);
+        if (last === null || Math.abs(y - last) > 2) lines.push([]);
+        last = y; if (it.str.trim()) lines[lines.length - 1].push(it.str.trim());
+      });
+      return lines.map(function (l) { return l.join("\t"); }).join("\n");
+    }).join("\n");
+  });
+}
+function readWaitlistPdf(sec, file) {
+  var p = ST.paste[sec] || (ST.paste[sec] = { text: "", rows: null, manual: false });
+  toast("Reading " + file.name + "…");
+  pdfText(file).then(function (text) {
+    var m = text.match(/[A-Z]{2,5}-[A-Z0-9]+-(\d{4})/);
+    p.pdfName = file.name; p.pdfSec = m ? m[1] : null;
+    p.text = text; p.rows = p.pdfSec && p.pdfSec !== sec ? [] : parseInsite(text);
+    render();
+  }, function (e) { toast("Couldn't read that PDF: " + (e && e.message ? e.message : e), true); });
 }
 function syncDiff(sec, rows) {
   var mine = ST.d.reqs.filter(function (r) { return r.sec === sec; });
@@ -629,7 +683,7 @@ function stepWaitlists() {
         (none ? '<button class="linkish" data-act="undolist" data-sec="' + esc(s.sec) + '">Undo</button>' : "") + "</div>") + "</div>";
   }).join("");
   var ready = ST.d.secs.every(function (s) { return waitlistDone(s.sec); });
-  return '<p class="muted small" style="margin-bottom:.8rem">One section at a time. Everyone gets in line in the order they reach you: InSite students when you paste them here, form students when they submit. Sync again any time InSite changes.</p>' + cards +
+  return '<p class="muted small" style="margin-bottom:.8rem">One section at a time. Everyone gets in line in the order they reach you: InSite students by when they joined the InSite waitlist, form students by when they submit. Sync again any time InSite changes.</p>' + cards +
     '<div class="row" style="justify-content:space-between"><button class="btn" data-act="step" data-n="2">Back</button><button class="btn pri" data-act="step" data-n="4"' + (ready ? "" : " disabled") + ">Next: finish setup</button></div>" +
     (ready ? "" : '<p class="small muted" style="margin-top:.5rem">Next turns on when every section has its InSite waitlist, or is marked as having no one waiting.</p>');
 }
@@ -682,7 +736,7 @@ function viewHelp() {
   var h = ST.d ? ST.d.hours : 24;
   return '<div class="setupwrap">' + backBar() + header("How the Waitlist Tool works", "") +
     '<div class="card"><h2>The idea</h2><p>Open your tracker, and the tool asks <b>What happened?</b> Pick the answer, and the tool walks you through it on one page. Students get the right email by themselves, within about 5 minutes.</p></div>' +
-    '<div class="card"><h2>The line</h2><p>Each section has one line. Students get in line in the order they reach you: InSite students when you paste or sync them (in InSite order), form students when they submit. When you sync, anyone who left the InSite waitlist comes off your list quietly. Every student gets an email with their place in line, and another when they move up.</p></div>' +
+    '<div class="card"><h2>The line</h2><p>Each section has one line. Students get in line in the order they reach you: InSite students by when they joined the InSite waitlist (the PDF lists the time), form students when they submit. When you sync, anyone who left the InSite waitlist comes off your list quietly. Every student gets an email with their place in line, and another when they move up.</p></div>' +
     '<div class="card"><h2>What happened?</h2><ul class="how">' +
     "<li><b>A seat opened.</b> The tool shows who's next and their student ID. You give that ID an add authorization in InSite, then tell the tool. The student gets an email saying they have " + h + " hours to register.</li>" +
     "<li><b>Add a student by hand.</b> Anyone on the waitlist, in any order, or any student ID, whether or not a seat opened. If you're going over your cap, everyone behind them keeps their place in line until the next time you use <b>A seat opened</b>.</li>" +
@@ -1183,6 +1237,7 @@ document.addEventListener("change", function (e) {
     var pv = wf.querySelector("[data-whenprev]"); if (pv) pv.innerHTML = whenPreview(composeWhen(wf));
   }
   if (t.dataset.formdone) { run(call("setFormListDone", t.checked)); return; }
+  if (t.dataset.pdf && t.files && t.files[0]) { readWaitlistPdf(t.dataset.pdf, t.files[0]); return; }
   if (t.dataset.email) {
     var row = ST.paste[t.dataset.sec].rows[+t.dataset.email], v = t.value.trim();
     if (/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v)) { row.email = v.toLowerCase(); render(); }
