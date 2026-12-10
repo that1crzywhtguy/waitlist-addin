@@ -340,7 +340,7 @@ function applyTheme(t) {
 function setMulti(v) { docSetting("wl.multi", !!v); return Promise.resolve(); }
 function setFormListDone(v) { docSetting("wl.formListDone", !!v); return Promise.resolve(); }
 function setNoWaitlist(a) { docSetting("wl.noWaitlist", a); return Promise.resolve(); }
-var BACK = { createTracker: function (d) { return createTracker(d); }, saveEmails: function (l) { return saveEmails(l); }, readRaw: readRaw, updateRequest: updateRequest, addStudents: addStudents, releaseHolds: releaseHolds, syncInsite: syncInsite, addSection: addSection, editSection: editSection,
+var BACK = { createTracker: function (d) { return createTracker(d); }, saveEmails: function (l) { return saveEmails(l); }, readRaw: readRaw, updateRequest: updateRequest, addStudents: addStudents, releaseHolds: releaseHolds, writeReport: writeReport, syncInsite: syncInsite, addSection: addSection, editSection: editSection,
   saveSettings: saveSettings, clearTerm: clearTerm, showSheet: showSheet, setTermStarted: setTermStarted, setNoWaitlist: setNoWaitlist, setTheme: setTheme, setFormListDone: setFormListDone, setMulti: setMulti };
 /* In the big window, every read and write goes through the panel, which owns the tracker. */
 var RPC = { seq: 0, wait: {} };
@@ -790,6 +790,7 @@ function viewHome() {
     tile("go", "QR code", "A QR code for your form. Project it on the classroom screen, or print it.", ' data-v="sign"') +
     tile("flow", "Your sections", "Add a section, or change a last day to add.", ' data-k="sections"') +
     tile("go", "Theme", "Ember or DVC, light or dark.", ' data-v="theme"') +
+    tile("report", "Make a report", "Everyone who was on your waitlists: who got a seat, who didn't, and why.", "", ST.d.reqs.length ? "" : "No students yet.") +
     tile("go", "Start a new term", "Clear last term's sections and students.", ' data-v="clear"') +
     "</div>";
 }
@@ -1117,8 +1118,60 @@ function viewSettings() {
 function viewClear() {
   var n = ST.d.reqs.length, m = ST.d.secs.length;
   return header("Clear last term", "", "main") + '<div class="card"><p>This removes all ' + plural(m, "section") + " and all " + plural(n, "student") + " from the tracker, so you can set up the new term.</p>" +
+    '<p><b>Want a record of this term first?</b> Click <b>Make a report</b>. The report goes on its own sheet, and clearing doesn\'t touch it.</p><p><button class="btn" data-act="report">Make a report</button></p>' +
     '<p class="small muted">No emails go out. Your form, your email wording and your details stay. If you clear by mistake, OneDrive\'s version history can bring the file back (File, then Info, then Version History).</p>' +
     '<div class="row"><button class="btn danger" data-act="doclear">Yes, clear last term</button><button class="btn" data-act="home">Cancel</button></div></div>';
+}
+
+/* ---------------- report ----------------
+   One sheet, "Waitlist Report", rebuilt each time: a count per section, then every student who was on a list and what happened. */
+function outcomeOf(r) {
+  if (r.status === "Enrolled") return "Got a seat";
+  if (r.status === "Invited") return "Offered a seat, still deciding";
+  if (r.status === "Waiting") return "Still waiting";
+  if (r.status === "Closed") return "Never offered a seat (add period ended)";
+  if (r.status === "Withdrawn") return r.invited ? "Left after being offered a seat" : "Left the list on their own";
+  if (r.status === "Removed") return r.invited ? "Offered a seat, didn't register" : "Taken off by you";
+  return r.status;
+}
+var OUTCOMES = ["Got a seat", "Offered a seat, still deciding", "Offered a seat, didn't register", "Left after being offered a seat",
+  "Left the list on their own", "Taken off by you", "Still waiting", "Never offered a seat (add period ended)"];
+function reportRows() {
+  var d = ST.d, secs = d.secs.map(function (x) { return x.sec; });
+  d.reqs.forEach(function (r) { if (secs.indexOf(r.sec) < 0) secs.push(r.sec); });
+  var how = { "InSite waitlist": "InSite waitlist", "Form": "Your form", "Added by you": "Added by you" };
+  var fmt = function (dt) { return dt ? stamp(dt) : ""; };
+  var head = ["Section", "Course", "On the list"].concat(OUTCOMES);
+  var count = function (list) { return [list.length].concat(OUTCOMES.map(function (o) { return list.filter(function (r) { return outcomeOf(r) === o; }).length; })); };
+  var rows = [["Waitlist report", "", "Made " + stamp()], [""], head];
+  secs.forEach(function (sec) {
+    var so = d.secs.filter(function (x) { return x.sec === sec; })[0] || {};
+    rows.push([sec, so.course || ""].concat(count(d.reqs.filter(function (r) { return r.sec === sec; }))));
+  });
+  if (secs.length > 1) rows.push(["All sections", ""].concat(count(d.reqs)));
+  rows.push([""], ["Section", "Name", "Student ID", "Email", "How they joined", "Joined the list", "Offered a seat", "What happened", "Note"]);
+  var detail = d.reqs.slice().sort(function (a, b) { return secs.indexOf(a.sec) - secs.indexOf(b.sec) || a.order - b.order; });
+  detail.forEach(function (r) {
+    rows.push([r.sec, r.name, r.id, r.email, how[r.source] || r.source, fmt(r.requested), fmt(r.invited), outcomeOf(r) + (r.status === "Waiting" && r.pos ? " (#" + r.pos + ")" : ""), r.notes]);
+  });
+  var w = Math.max.apply(null, rows.map(function (x) { return x.length; }));
+  return { rows: rows.map(function (x) { return x.concat(Array(w - x.length).fill("")); }), heads: [2, rows.length - detail.length - 1] };
+}
+function writeReport(rows, heads) {
+  return Excel.run(function (ctx) {
+    var old = ctx.workbook.worksheets.getItemOrNullObject("Waitlist Report");
+    return ctx.sync().then(function () {
+      if (!old.isNullObject) old.delete();
+      var ws = ctx.workbook.worksheets.add("Waitlist Report");
+      var last = String.fromCharCode(64 + rows[0].length);
+      ws.getRange("A1:" + last + rows.length).values = rows;
+      ws.getRange("A1").format.font.bold = true; ws.getRange("A1").format.font.size = 14;
+      heads.forEach(function (h) { ws.getRange("A" + (h + 1) + ":" + last + (h + 1)).format.font.bold = true; });
+      ws.getRange("A1:" + last + rows.length).format.autofitColumns();
+      ws.activate();
+      return ctx.sync();
+    });
+  });
 }
 
 /* ---------------- actions ---------------- */
@@ -1373,6 +1426,10 @@ ACTIONS.fpick = function (el) {
   else if (ST.flow.kind === "seat") { ST.flow.key = null; ST.flow.newStudent = null; ST.flow.askNew = null; }
   ST.flow.picked = !!el.dataset.picked;
   ST.flow.step = el.dataset.step || null; ST.flow.undo = null; ST.open = null; render(); window.scrollTo(0, 0);
+};
+ACTIONS.report = function (el) { if (el && el.getAttribute && el.getAttribute("aria-disabled") === "true") return;
+  var r = reportRows();
+  run(call("writeReport", r.rows, r.heads), "Report made. It's on the Waitlist Report sheet, at the bottom of the spreadsheet. Making it again replaces it.");
 };
 ACTIONS.preview = function () {
   run(call("saveSettings", { PreviewRequested: stamp() }), "Preview requested. One sample of every student email arrives in your inbox within about 5 minutes.");
