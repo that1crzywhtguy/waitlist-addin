@@ -783,14 +783,14 @@ function viewHome() {
     tile("flow", "Put students on the waitlist", "Sync with the InSite waitlist, or put one student on it by hand.", ' data-k="add"') +
     tile("flow", "Look up a student", "See where someone is in line, or fix their name, ID or email.", ' data-k="find"') +
     "</div>" +
-    '<button class="btn wide" data-act="go" data-v="main" style="margin:.2rem 0 1.4rem">See everyone on my waitlists</button>' +
+    '<div class="row" style="margin:.2rem 0 1.4rem;gap:.6rem"><button class="btn wide" data-act="go" data-v="main" style="flex:1">See everyone on my waitlists</button>' +
+    '<button class="btn wide" data-act="report" style="flex:1"' + (ST.d.reqs.length ? "" : ' aria-disabled="true" disabled') + tip("A sheet listing everyone who was on your waitlists: who got a seat, who didn't, and why.") + ">Make a report</button></div>" +
     '<h2 class="ask small-ask">Settings and new term</h2><div class="tiles small">' +
     tile("go", "Your details", "Name, signature, form link, invite hours.", ' data-v="settings"') +
     tile("go", "Student emails", "See what each email says, change it, or email yourself a preview.", ' data-v="emails"') +
     tile("go", "QR code", "A QR code for your form. Project it on the classroom screen, or print it.", ' data-v="sign"') +
     tile("flow", "Your sections", "Add a section, or change a last day to add.", ' data-k="sections"') +
     tile("go", "Theme", "Ember or DVC, light or dark.", ' data-v="theme"') +
-    tile("report", "Make a report", "Everyone who was on your waitlists: who got a seat, who didn't, and why.", "", ST.d.reqs.length ? "" : "No students yet.") +
     tile("go", "Start a new term", "Clear last term's sections and students.", ' data-v="clear"') +
     "</div>";
 }
